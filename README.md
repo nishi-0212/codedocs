@@ -1,9 +1,10 @@
-# 📄 CodeDocs — Code to Technical Documentation
+# 📄 CodeDocs: Code to Technical Documentation
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=nextdotjs)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org)
-[![Groq](https://img.shields.io/badge/LLM-Groq%20GPT--OSS-orange)](https://console.groq.com)
-[![Vercel](https://img.shields.io/badge/Deployed-Vercel-black?logo=vercel)](https://codedocs-seven.vercel.app/)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-black?logo=nextdotjs&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-f55036)
+[![Live](https://img.shields.io/badge/Live-Vercel-black?logo=vercel&logoColor=white)](https://codedocs-seven.vercel.app/)
 
 **CodeDocs** turns source code in any language into clear technical documentation: a full reference, README, API docs, inline docstrings, or an architecture overview. Output streams in live, saves to a personal library, and exports as Markdown.
 
@@ -11,9 +12,25 @@
 
 ---
 
-## 🎯 Why CodeDocs
+## 📌 Overview
 
 Documentation is the first thing skipped and the first thing to go stale. A general chatbot gives inconsistent structure, can invent behavior the code doesn't have, and adds unrequested code reviews. CodeDocs documents only what the code does, in a fixed structure per style, with no suggestions or critique.
+
+---
+
+## ✨ Features
+
+- Any language, auto-detected (Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby, Swift, Kotlin, SQL, shell and more)
+- Five styles: technical doc, README, API reference, inline docstrings, architecture overview
+- Live streaming with Preview and raw Markdown views
+- Multi-file input via upload or drag and drop
+- Library with search, style filters, rename, delete with undo, and Clear all
+- Full-page reader with a table of contents
+- Command palette (`Ctrl/Cmd + K`), `Ctrl/Cmd + Enter` to generate, `Esc` to stop
+- Pastel Linear-style UI with light and dark themes, responsive on mobile
+- API key stays on the server, history stays in the browser
+
+---
 
 ## 🧠 How It Works
 
@@ -39,17 +56,7 @@ tokens piped to the browser ──► live Markdown ──► saved to Library
 4. Each chunk is streamed from Groq. Source is wrapped in delimiters and treated only as material to document, so instructions hidden in code are ignored.
 5. A mid-stream failure appends an error marker so the UI shows a clear message.
 
-## ✨ Features
-
-- Any language, auto-detected (Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby, Swift, Kotlin, SQL, shell and more)
-- Five styles: technical doc, README, API reference, inline docstrings, architecture overview
-- Live streaming with Preview and raw Markdown views
-- Multi-file input via upload or drag and drop
-- Library with search, style filters, rename, delete with undo, and Clear all
-- Full-page reader with a table of contents
-- Command palette (`Ctrl/Cmd + K`), `Ctrl/Cmd + Enter` to generate, `Esc` to stop
-- Pastel Linear-style UI with light and dark themes, responsive on mobile
-- API key stays on the server, history stays in the browser
+---
 
 ## 📁 Project Structure
 
@@ -71,7 +78,9 @@ src/
     └── chunk.ts, ratelimit.ts, models.ts, styles.ts, languages.ts, history.ts
 ```
 
-## 🔧 Run Locally
+---
+
+## 🚀 Run Locally
 
 Requires Node.js 18.18 or newer.
 
@@ -84,6 +93,8 @@ npm run dev
 ```
 
 Open http://localhost:3000.
+
+---
 
 ## ⚙️ Configuration
 
@@ -98,11 +109,30 @@ Open http://localhost:3000.
 
 Models (GPT-OSS 120B and 20B) live in `src/lib/models.ts`. Groq retires models regularly, so update that file if one disappears.
 
-## 🚀 Deploy
+---
+
+## ☁️ Deployment
 
 Push to GitHub, import the repo in Vercel, add `GROQ_API_KEY` as an environment variable, and deploy. Anywhere else: `npm run build && npm start`.
 
-## 📦 Tech Stack
+---
+
+## 🔧 Tech Stack
+
+### 🧩 Languages
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+
+### 🎨 Frontend
+![Next.js](https://img.shields.io/badge/Next.js-black?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![CodeMirror](https://img.shields.io/badge/CodeMirror-D30707?logo=codemirror&logoColor=white)
+
+### 🧠 AI & LLMs
+![Groq](https://img.shields.io/badge/Groq-f55036)
+
+### 🧰 Tools & Deployment
+![Vercel](https://img.shields.io/badge/Vercel-black?logo=vercel&logoColor=white)
 
 | Layer | Tools |
 | --- | --- |
@@ -111,6 +141,8 @@ Push to GitHub, import the repo in Vercel, add `GROQ_API_KEY` as an environment 
 | Editor and rendering | CodeMirror, react-markdown, remark-gfm, rehype-highlight |
 | LLM | Groq API, GPT-OSS 120B / 20B (streaming) |
 | Hosting | Vercel |
+
+---
 
 ## ⚠️ Limitations
 
@@ -121,13 +153,11 @@ Push to GitHub, import the repo in Vercel, add `GROQ_API_KEY` as an environment 
 - Output is model-generated. Review it before publishing.
 - Your code is sent to Groq. Don't paste secrets.
 
+---
+
 ## 🗺️ Roadmap
 
 - Redis-backed rate limiting
 - Export to `.docx` and PDF
 - Import a whole repo by URL
 - Accounts and a synced Library
-
-## About
-
-CodeDocs: paste code in any language, get clear technical documentation in seconds.
