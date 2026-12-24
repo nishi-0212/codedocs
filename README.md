@@ -94,6 +94,8 @@ npm run dev
 
 Open http://localhost:3000.
 
+Quick test: run `npm run build` and confirm it completes without errors.
+
 ---
 
 ## ⚙️ Configuration
