@@ -16,9 +16,10 @@ import OverviewTab from "./OverviewTab";
 import IssuesTab, { NO_FILTERS, type IssueFilters } from "./IssuesTab";
 import ReviewTab from "./ReviewTab";
 import CompareTab from "./CompareTab";
+import InsightsTab from "./InsightsTab";
 import VerifyTab from "./VerifyTab";
 
-type Tab = "project" | "overview" | "issues" | "review" | "compare" | "verify";
+type Tab = "project" | "overview" | "issues" | "review" | "compare" | "insights" | "verify";
 
 const POLL_MS = 2000;
 
@@ -69,7 +70,7 @@ export default function ProjectView({ id }: { id: string }) {
     if (name) rememberProject(id, name);
   }, [id, name]);
 
-  const running = [project?.ai_job, project?.test_job, project?.understand_job].some((job) => job?.status === "running");
+  const running = [project?.ai_job, project?.test_job, project?.understand_job, project?.advice_job].some((job) => job?.status === "running");
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => void load(), POLL_MS);
@@ -211,6 +212,7 @@ export default function ProjectView({ id }: { id: string }) {
             { value: "issues", label: `Issues ${project.issues.length}` },
             { value: "review", label: pending ? `Review ${pending}` : "Review" },
             { value: "compare", label: "Compare" },
+            { value: "insights", label: "Insights" },
             { value: "verify", label: "Download" },
           ]}
         />
@@ -242,6 +244,7 @@ export default function ProjectView({ id }: { id: string }) {
           )}
           {tab === "review" && <ReviewTab {...tabProps} file={reviewFile} setFile={setReviewFile} />}
           {tab === "compare" && <CompareTab {...tabProps} onReview={() => open("review")} onTests={() => open("verify")} />}
+          {tab === "insights" && <InsightsTab {...tabProps} />}
           {tab === "verify" && <VerifyTab {...tabProps} />}
         </div>
       </div>

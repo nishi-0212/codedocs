@@ -25,7 +25,7 @@ from .security import CLIENT_HEADER, TICKET_HEADER, TOKEN_HEADER, RateLimiter, t
 from .sessions import (
     ReviewError, Session, SessionStore, build_output_zip, bulk_status, cleaned_sources, combined_patch, comparison, dashboard,
     file_diff, issues_sorted, report_markdown, run_analysis, set_status, start_ai_job, start_test_job,
-    start_understand_job, verification_status,
+    start_advice_job, start_understand_job, verification_status,
 )
 
 log = logging.getLogger("cleanup_agent")
@@ -214,6 +214,7 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
                 "functions": s.functions, "suggestions": sugs, "skipped": s.skipped,
                 "excluded_dirs": s.excluded_dirs, "test_suites": s.test_suites,
                 "ai_job": s.ai_job, "test_job": s.test_job, "understand_job": s.understand_job,
+                "advice_job": s.advice_job, "insights": s.insights, "advice": s.advice,
                 "structure": {k: v for k, v in s.structure.items() if k not in ("links", "readme")} if s.structure else None,
                 "understanding": s.understanding,
                 "verification": verification_status(s, cfg),
@@ -227,7 +228,8 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
     def delete_session(sid: str):
         s = get_session(sid)
         with s.lock:
-            if "running" in (s.ai_job.get("status"), s.test_job.get("status"), s.understand_job.get("status")):
+            if "running" in (s.ai_job.get("status"), s.test_job.get("status"),
+                             s.understand_job.get("status"), s.advice_job.get("status")):
                 raise HTTPException(409, "A job is still running for this project. Wait for it to finish, then delete it.")
             store.discard(s)
 
@@ -240,7 +242,8 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
     def status(sid: str):
         s = get_session(sid)
         with s.lock:
-            return {"ai_job": s.ai_job, "test_job": s.test_job, "understand_job": s.understand_job, "suggestions": len(s.suggestions)}
+            return {"ai_job": s.ai_job, "test_job": s.test_job, "understand_job": s.understand_job,
+                    "advice_job": s.advice_job, "suggestions": len(s.suggestions)}
 
     @app.get("/api/sessions/{sid}/file")
     def get_file(sid: str, path: str):
@@ -267,13 +270,19 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
         result["ai_model"] = cfg.active_model
         return result
 
-    @app.post("/api/sessions/{sid}/understand")
-    def understand(request: Request, sid: str):
-        s = get_session(sid)
+    def text_client(request: Request):
         enforce(ai_limiter, request)
         if not cfg.ai_available:
             raise HTTPException(400, "AI is not configured on this server, so only the computed facts are available.")
-        return start_understand_job(s, refactorer_factory(cfg) if refactorer_factory else make_refactorer(cfg))
+        return refactorer_factory(cfg) if refactorer_factory else make_refactorer(cfg)
+
+    @app.post("/api/sessions/{sid}/understand")
+    def understand(request: Request, sid: str):
+        return start_understand_job(get_session(sid), text_client(request))
+
+    @app.post("/api/sessions/{sid}/advise")
+    def advise(request: Request, sid: str):
+        return start_advice_job(get_session(sid), text_client(request))
 
     @app.post("/api/sessions/{sid}/refactor")
     def refactor(request: Request, sid: str, body: RefactorBody):

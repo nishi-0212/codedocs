@@ -16,6 +16,10 @@ Clean up messy code, review every change, and turn the result into documentation
 - Rule-based fixes plus AI refactoring of the worst functions. Every proposal is syntax-checked and risk-rated.
 - Compare before and after: issues, complexity, nesting and duplication are measured again with your changes
   applied. Numbers and texts that a refactoring dropped are flagged, because they are often business rules.
+- See technical insights (weak points in architecture, tests, dependencies and process, each with evidence), plus
+  tools and learning resources with the reason they fit this project. AI adds design observations, libraries and
+  features to build next, with steps. Its suggestions must name real files, and packages are looked up in npm, PyPI
+  or Packagist.
 - Accept or reject each change, then download the cleaned project, a patch or a report.
   The original is never modified.
 

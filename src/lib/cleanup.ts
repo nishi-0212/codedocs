@@ -135,6 +135,29 @@ export interface ProjectUnderstanding {
   coverage: { files_total: number; files_read: number; files_partial: number };
 }
 
+/** Computed from the code, without AI. */
+export interface ProjectInsights {
+  findings: { area: string; severity: Severity; title: string; detail: string; action: string; evidence: string[]; evidence_total: number }[];
+  tools: { name: string; url: string; purpose: string; why: string }[];
+  resources: { kind: string; title: string; url: string; why: string }[];
+}
+
+export interface ProjectAdvice {
+  weaknesses: { title: string; explanation: string; improvement: string; files: string[] }[];
+  /** url is null if the package registry could not be reached */
+  libraries: { name: string; ecosystem: string; why: string; files: string[]; url: string | null }[];
+  ideas: {
+    title: string;
+    value: string;
+    builds_on: string[];
+    steps: string[];
+    tools: string[];
+    effort: "small" | "medium" | "large";
+    watch_out: string;
+  }[];
+  dropped: number;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -184,6 +207,10 @@ export interface Project {
   structure: ProjectStructure | null;
   understanding: ProjectUnderstanding | null;
   understand_job: Job;
+  /** null for projects uploaded before this existed */
+  insights: ProjectInsights | null;
+  advice: ProjectAdvice | null;
+  advice_job: Job;
   verification: { level: "verified" | "unverified" | "pending" | "stale" | "failed"; message: string };
 }
 

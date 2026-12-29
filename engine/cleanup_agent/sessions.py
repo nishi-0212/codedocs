@@ -19,11 +19,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .advice import advise_project, ideas_markdown, insights_markdown, tools_markdown
 from .analysis import analyze_project
 from .analysis.structure import build_structure
 from .comparison import compare_project, comparison_markdown
 from .config import Settings
 from .ingest import IngestResult, encode_source, language_for, read_source
+from .insights import build_insights
 from .models import CATEGORIES, RISK_ORDER, FunctionInfo, Issue, stable_id
 from .patching import apply_replacements, ranges_overlap, side_by_side, unified_diff
 from .refactor.ai_refactor import AIError, Refactorer, make_refactorer, pick_targets
@@ -72,6 +74,9 @@ class Session:
         self.structure: dict | None = None  # computed facts, see analysis/structure.py
         self.understanding: dict | None = None  # AI explanation, see understanding.py
         self.understand_job: dict = {"status": "idle"}
+        self.insights: dict | None = None  # computed weak points, tools and resources, see insights.py
+        self.advice: dict | None = None  # AI advice and ideas, see advice.py
+        self.advice_job: dict = {"status": "idle"}
         self.understand_lock = threading.Lock()  # one explanation at a time; others wait and reuse it
         self.comparisons: dict[str, tuple] = {}  # mode -> (what it was computed for, result); not saved
         self.notes: list[str] = []
@@ -79,7 +84,7 @@ class Session:
     # ---------------------------------------------------------------- persistence
     FIELDS = ("id", "name", "created", "source", "files", "functions", "issues", "suggestions", "skipped",
               "excluded_dirs", "entry_map", "strip_prefix", "test_suites", "ai_job", "test_job", "notes",
-              "structure", "understanding", "understand_job")
+              "structure", "understanding", "understand_job", "insights", "advice", "advice_job")
 
     def save(self) -> None:
         with self.lock:
@@ -98,7 +103,7 @@ class Session:
         for k in cls.FIELDS:
             if k in data:
                 setattr(s, k, data[k])
-        for job in (s.ai_job, s.test_job, s.understand_job):
+        for job in (s.ai_job, s.test_job, s.understand_job, s.advice_job):
             if job.get("status") == "running":  # server restarted mid-job
                 job["status"] = "error"
                 job["message"] = "Interrupted by a server restart."
@@ -183,6 +188,7 @@ def run_analysis(session: Session, ingest: IngestResult, cfg: Settings) -> None:
         session.strip_prefix = ingest.strip_prefix
         session.test_suites = detect_tests(session.root, ingest.files)
         session.structure = structure
+        session.insights = build_insights(structure, session.files, session.functions, session.issues, cfg)
         session.suggestions = {}
         for issue in pa.issues:
             _add_rule_suggestion(session, issue)
@@ -236,46 +242,65 @@ def _make_suggestion(session: Session, *, file, lang, start, end, original, prop
     }
 
 
-# ====================================================================== understanding the project
+# ====================================================================== AI texts about the project
+
+def _start_text_job(session: Session, job: str, worker, client) -> dict:
+    with session.lock:
+        if session.structure is None or session.insights is None:
+            raise ReviewError("This project was uploaded before this feature existed. Upload it again.")
+        if getattr(session, job).get("status") == "running":
+            raise ReviewError("This is already being written.", 409)
+        setattr(session, job, {"status": "running", "started": _now(), "message": None})
+        session.save()
+    threading.Thread(target=worker, args=(session, client), daemon=True).start()
+    return getattr(session, job)
+
 
 def start_understand_job(session: Session, client) -> dict:
+    return _start_text_job(session, "understand_job", _understand, client)
+
+
+def start_advice_job(session: Session, client) -> dict:
+    return _start_text_job(session, "advice_job", _advise, client)
+
+
+def _write_text(session: Session, job: str, field: str, produce) -> None:
+    """Run `produce` and store its result in `field`. Failures end up in the job record, never raise."""
     with session.lock:
-        if session.structure is None:
-            raise ReviewError("This project was uploaded before project explanations existed. Upload it again.")
-        if session.understand_job.get("status") == "running":
-            raise ReviewError("The project is already being read.", 409)
-        session.understand_job = {"status": "running", "started": _now(), "message": None}
+        setattr(session, job, {"status": "running", "started": _now(), "message": None})
         session.save()
-    threading.Thread(target=_understand, args=(session, client), daemon=True).start()
-    return session.understand_job
+    result, message = None, None
+    try:
+        texts = {}
+        for f in session.files:
+            src = session.source_text(f["path"]) if f["status"] == "analyzed" else None
+            if src:
+                texts[f["path"]] = src.text
+        result = {**produce(texts), "created": _now()}
+    except AIError as exc:
+        message = str(exc)
+    except Exception:
+        log.exception("%s failed for project %s", job, session.id)
+        message = "Something went wrong while reading the project."
+    with session.lock:
+        if result:
+            setattr(session, field, result)
+        setattr(session, job, {"status": "error" if message else "done", "finished": _now(), "message": message})
+        session.save()
 
 
 def _understand(session: Session, client, reuse: bool = False) -> None:
-    """Explain the project and store the result. Failures end up in understand_job, never raise."""
     with session.understand_lock:
-        if reuse and session.understanding:
-            return
-        with session.lock:
-            session.understand_job = {"status": "running", "started": _now(), "message": None}
-            session.save()
-        try:
-            texts = {}
-            for f in session.files:
-                src = session.source_text(f["path"]) if f["status"] == "analyzed" else None
-                if src:
-                    texts[f["path"]] = src.text
-            result = understand_project(session.name, session.structure, session.functions, texts, client)
-            result["created"] = _now()
-            job = {"status": "done", "finished": _now(), "message": None}
-        except AIError as exc:
-            result, job = None, {"status": "error", "finished": _now(), "message": str(exc)}
-        except Exception:
-            log.exception("Could not explain project %s", session.id)
-            result, job = None, {"status": "error", "finished": _now(), "message": "Something went wrong while reading the project."}
-        with session.lock:
-            session.understanding = result or session.understanding
-            session.understand_job = job
-            session.save()
+        if not (reuse and session.understanding):
+            _write_text(session, "understand_job", "understanding", lambda texts: understand_project(
+                session.name, session.structure, session.functions, texts, client))
+
+
+def _advise(session: Session, client) -> None:
+    _understand(session, client, reuse=True)  # advice is better when the purpose is known, but works without
+    _write_text(session, "advice_job", "advice", lambda texts: advise_project(
+        session.name, session.structure, session.functions, texts, session.understanding, session.insights,
+        [i["title"] for i in session.issues], client))
 
 
 # ====================================================================== AI job
@@ -671,9 +696,7 @@ def report_markdown(session: Session, cfg: Settings) -> str:
         f"- Suggested improvements: {d['suggestions_total']} (accepted {d['suggestions_by_status']['accepted']}, rejected {d['suggestions_by_status']['rejected']}, pending {d['suggestions_by_status']['pending']})",
         f"- Files modified in the cleaned project: {d['files_modified']}", "",
         *understanding_markdown(session.structure, session.understanding),
-        *(comparison_markdown(comparison(session, cfg)) if d["files_modified"] else []),
-        "## Verification", "", f"**{v['level'].upper()}** - {v['message']}", "",
-        "## Accepted changes", "",
+        "## What was cleaned up", "",
     ]
     accepted = sorted((s for s in session.suggestions.values() if s["status"] == "accepted"), key=lambda s: (s["file"], s["start_line"]))
     if not accepted:
@@ -687,7 +710,11 @@ def report_markdown(session: Session, cfg: Settings) -> str:
         for n in s["risk_notes"]:
             lines.append(f"- Risk note: {n}")
         lines.append("")
-    lines += ["## All issues", ""]
+    lines += ["", *(comparison_markdown(comparison(session, cfg)) if d["files_modified"] else []),
+              "## Verification", "", f"**{v['level'].upper()}** - {v['message']}", "",
+              *tools_markdown(session.insights, session.advice), *insights_markdown(session.insights, session.advice),
+              *ideas_markdown(session.advice)]
+    lines += ["## Appendix: all issues found in the original code", ""]
     for i in sorted(issues_sorted(session.issues), key=lambda i: (i["file"], i["line"])):
         lines.append(f"- `{i['file']}:{i['line']}` [{CATEGORIES.get(i['category'], i['category'])}, {i['severity']}] {i['title']}")
     return "\n".join(lines) + "\n"
