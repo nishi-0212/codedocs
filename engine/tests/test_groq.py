@@ -73,6 +73,19 @@ def test_rate_limit_is_retried(cfg, monkeypatch):
     assert len(calls) == 3
 
 
+def test_a_daily_limit_is_reported_at_once(cfg, monkeypatch):
+    monkeypatch.setattr(groq_refactor.time, "sleep", lambda s: pytest.fail("should not wait"))
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx.Response(429, headers={"retry-after": "316"}, json={"error": {"message": "tokens per day"}})
+
+    with pytest.raises(AIError, match="daily Groq limit is used up. Try again in about 6 minutes"):
+        make(cfg, handler).propose("a.py", "python", TEXT, FN, ISSUES)
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize("status,msg", [(401, "GROQ_API_KEY"), (404, "CLEANUP_GROQ_MODEL"), (500, "Groq API error")])
 def test_errors(cfg, monkeypatch, status, msg):
     monkeypatch.setattr(groq_refactor.time, "sleep", lambda s: None)

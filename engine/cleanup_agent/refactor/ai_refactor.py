@@ -57,7 +57,9 @@ the complete new text for the whole target line range.
 6. Address only the listed issues. Do not reformat unrelated code, add narrating comments, or add annotations/docstrings \
 unless an issue calls for it.
 7. Error handling: only add handling that keeps the function's contract (e.g. add context and re-raise, or raise the \
-same exception type with a clearer message). Never silently swallow errors or change what callers receive on success.
+same exception type with a clearer message). Never silently swallow errors or change what callers receive on success. \
+Where the original hides an error, keep hiding it: in Python, "except Exception" may replace a bare "except". If you \
+change which errors are caught or reach the caller, behavior_change_risk is at least "medium".
 8. If an issue cannot be fixed without changing behavior or the public API (for example renaming a public function or \
 reducing its parameter count), leave it, explain why in its how_fixed, and mention it in risk_notes.
 9. If no worthwhile safe improvement exists, set no_change to true and return the original code unchanged.
@@ -80,7 +82,8 @@ call them. Local variables may be renamed for clarity.
 private helper functions (Python: leading underscore; JS/TS: not exported; Java/PHP: private methods), replace \
 duplicated code with a shared helper, and use clearer idioms of the same language.
 4. Error handling: never silently swallow errors where the original did not; where the original swallowed them, keep \
-that outcome but catch the narrowest reasonable exception type and mention it in risk_notes. Use context managers / \
+that outcome (in Python, "except Exception" may replace a bare "except"). If you change which errors are caught or reach \
+the caller, behavior_change_risk is at least "medium" and risk_notes says what changes. Use context managers / \
 try-with-resources / finally for resources when that keeps behavior.
 5. If fixing an issue would change behavior (for example a mutable default argument, a global, or a public name), leave \
 it, explain why in its how_fixed, and mention it in risk_notes.

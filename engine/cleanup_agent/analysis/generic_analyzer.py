@@ -29,9 +29,9 @@ JS_PATTERNS = [
     # const foo = function (  /  const foo = async (a, b) => {  /  const foo = x => {
     re.compile(rf"\b(?:const|let|var)\s+(?P<name>{JS_IDENT})\s*(?::[^=;]+)?=\s*(?:async\s+)?(?:function\b[^(]*\(|(?=\([^;]*?=>\s*\{{)\(|(?={JS_IDENT}\s*=>\s*\{{))"),
     # object / class property arrow or function: foo: function(  | foo = async () => {
-    re.compile(rf"^\s*(?:(?:public|private|protected|static|readonly)\s+)*(?P<name>{JS_IDENT})\s*(?::\s*[^=;\n]+)?[:=]\s*(?:async\s+)?(?:function\b[^(]*\(|(?=\([^;]*?=>\s*\{{)\()", re.M),
+    re.compile(rf"^[ \t]*(?:(?:public|private|protected|static|readonly)\s+)*(?P<name>{JS_IDENT})\s*(?::\s*[^=;\n]+)?[:=]\s*(?:async\s+)?(?:function\b[^(]*\(|(?=\([^;]*?=>\s*\{{)\()", re.M),
     # class / object methods: foo(a, b) {   async foo() {   get foo() {
-    re.compile(rf"^\s*(?:(?:public|private|protected|static|async|readonly|override|abstract|get|set|export|default)\s+)*\*?\s*(?P<name>{JS_IDENT})\s*(?:<[^>(]*>)?\s*\((?=[^;{{}}]*\)\s*(?::\s*[^{{;]+)?\{{)", re.M),
+    re.compile(rf"^[ \t]*(?:(?:public|private|protected|static|async|readonly|override|abstract|get|set|export|default)\s+)*(?:\*\s*)?(?P<name>{JS_IDENT})\s*(?:<[^>(]*>)?\s*\((?=[^;{{}}]*\)\s*(?::\s*[^{{;]+)?\{{)", re.M),
 ]
 JAVA_PATTERNS = [
     re.compile(

@@ -143,7 +143,7 @@ def test_snippet_gives_up_before_the_web_host_does(cfg, monkeypatch):
     slept = []
     monkeypatch.setattr(groq_refactor.time, "sleep", slept.append)
     client = httpx.Client(transport=httpx.MockTransport(
-        lambda req: httpx.Response(429, headers={"retry-after": "300"}, json={"error": {"message": "slow"}})))
+        lambda req: httpx.Response(429, headers={"retry-after": "50"}, json={"error": {"message": "slow"}})))
     monkeypatch.setattr(groq_refactor, "INTERACTIVE_BUDGET", 30.0)
     with pytest.raises(AIError, match="rate limit"):
         GroqRefactorer(cfg, client=client, api_key="k").clean_snippet("a.py", "python", "x = 1\n", [])

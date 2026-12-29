@@ -8,6 +8,7 @@ requests run one at a time, and 429 responses are retried after the advised wait
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 
@@ -112,7 +113,7 @@ class GroqRefactorer:
                 raise AIError("Could not reach the Groq API (network error).") from exc
             if r.status_code == 429 and attempt < MAX_RETRIES:
                 wait = _retry_wait(r, attempt)
-                if can_wait(wait):
+                if _advised_wait(r) <= MAX_RETRY_WAIT and can_wait(wait):  # a longer wait means a daily limit
                     time.sleep(wait)
                     continue
             if r.status_code == 400 and attempt < 2 and _error_code(r) == "json_validate_failed":
@@ -128,6 +129,9 @@ class GroqRefactorer:
             raise AIError("Groq authentication failed - check GROQ_API_KEY.")
         if r.status_code == 404 or "decommissioned" in detail or "does not exist" in detail:
             raise AIError(f"Groq model '{self.model}' is not available. Set CLEANUP_GROQ_MODEL to a current model. ({detail})")
+        if r.status_code == 429 and _advised_wait(r) > MAX_RETRY_WAIT:
+            minutes = math.ceil(_advised_wait(r) / 60)
+            raise AIError(f"The daily Groq limit is used up. Try again in about {minutes} minutes; finished work is kept.")
         if r.status_code == 429:
             raise AIError("Groq rate limit reached (free tier). Wait a minute and try again; finished work is kept.")
         if r.status_code == 413:
@@ -203,6 +207,13 @@ def parse_answer(content: str, output: type[ModelT]) -> ModelT:
         return output.model_validate(json.loads(raw[start:end + 1]))
     except (json.JSONDecodeError, ValidationError) as exc:
         raise AIError("The model returned an unreadable answer.") from exc
+
+
+def _advised_wait(r: httpx.Response) -> float:
+    try:
+        return float(r.headers.get("retry-after", ""))
+    except ValueError:
+        return 0.0
 
 
 def _retry_wait(r: httpx.Response, attempt: int) -> float:

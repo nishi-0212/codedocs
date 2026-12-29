@@ -1,4 +1,4 @@
-"""Check that a refactoring keeps the literal values of the original code.
+"""Check that a refactoring keeps the literal values and the error behavior of the original code.
 
 Discount codes, tax rates, limits and messages usually appear as literals. If one is gone from the
 new version, business logic may have been lost. This is static, so it also works without tests.
@@ -10,6 +10,7 @@ import re
 import textwrap
 
 from ..analysis.cfamily import strip_code
+from .errors import error_changes
 
 IGNORED_NUMBERS = {0.0, 1.0}
 MAX_LISTED = 6
@@ -97,7 +98,8 @@ def softened_lookups(before: str, after: str) -> list[str]:
 
 
 def check_values(validation: dict, lang: str, before: str, after: str) -> None:
-    """Add the results to a validation record. Lost values or errors make a change at least medium risk."""
+    """Add the results to a validation record. Lost values and changes in error behavior make it at least
+    medium risk, whatever the AI says about it."""
     if not validation["syntax_ok"]:
         return
     gone = missing_values(lang, before, after)
@@ -112,6 +114,10 @@ def check_values(validation: dict, lang: str, before: str, after: str) -> None:
         validation["warnings"].append(f"A missing {' or '.join(repr(k) for k in soft)} used to raise an error and is now accepted silently.")
     if gone:
         validation["warnings"].append(f"Values from the original no longer appear: {listed}. Check that no rule was lost.")
-    if gone or soft:
+    changes = error_changes(lang, before, after)
+    validation["checks"].append({"name": "Same error behavior", "ok": not changes,
+                                 "detail": " ".join(changes) or "the same errors are caught and raised"})
+    validation["warnings"] += changes
+    if gone or soft or changes:
         if validation["risk"] in ("safe", "low"):
             validation["risk"] = "medium"
