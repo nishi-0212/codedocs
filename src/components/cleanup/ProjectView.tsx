@@ -11,12 +11,13 @@ import PageHeader from "../PageHeader";
 import { Segmented } from "../ui";
 import { Icon } from "../icons";
 import { Notice } from "./parts";
+import ProjectTab from "./ProjectTab";
 import OverviewTab from "./OverviewTab";
 import IssuesTab, { NO_FILTERS, type IssueFilters } from "./IssuesTab";
 import ReviewTab from "./ReviewTab";
 import VerifyTab from "./VerifyTab";
 
-type Tab = "overview" | "issues" | "review" | "verify";
+type Tab = "project" | "overview" | "issues" | "review" | "verify";
 
 const POLL_MS = 2000;
 
@@ -34,7 +35,7 @@ export default function ProjectView({ id }: { id: string }) {
   const ws = useWorkspace();
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState<EngineError | null>(null);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("project");
   const [filters, setFilters] = useState<IssueFilters>(NO_FILTERS);
   const [reviewFile, setReviewFile] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -67,7 +68,7 @@ export default function ProjectView({ id }: { id: string }) {
     if (name) rememberProject(id, name);
   }, [id, name]);
 
-  const running = project?.ai_job.status === "running" || project?.test_job.status === "running";
+  const running = [project?.ai_job, project?.test_job, project?.understand_job].some((job) => job?.status === "running");
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => void load(), POLL_MS);
@@ -197,13 +198,14 @@ export default function ProjectView({ id }: { id: string }) {
           </>
         }
       />
-      <div className="no-scrollbar flex flex-none overflow-x-auto border-b border-border px-3 py-2 md:px-4">
+      <div className="no-scrollbar flex flex-none overflow-x-auto border-b [&>*]:flex-none border-border px-3 py-2 md:px-4">
         <Segmented<Tab>
           role="tablist"
           label="Project"
           value={tab}
           onChange={open}
           options={[
+            { value: "project", label: "Project" },
             { value: "overview", label: "Overview" },
             { value: "issues", label: `Issues ${project.issues.length}` },
             { value: "review", label: pending ? `Review ${pending}` : "Review" },
@@ -214,6 +216,7 @@ export default function ProjectView({ id }: { id: string }) {
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1240px] space-y-4 px-4 py-6 md:px-8" role="tabpanel">
           {error && <Notice tone="rose">{error.message}</Notice>}
+          {tab === "project" && <ProjectTab {...tabProps} />}
           {tab === "overview" && (
             <OverviewTab
               {...tabProps}

@@ -92,6 +92,49 @@ interface Job {
   message?: string | null;
 }
 
+/** Facts computed from the code, without AI. */
+export interface ProjectStructure {
+  description: string;
+  modules: {
+    path: string;
+    files: number;
+    lines: number;
+    functions: number;
+    is_tests: boolean;
+    languages: string[];
+    depends_on: string[];
+    used_by: string[];
+  }[];
+  entry_points: { path: string; reason: string; command: string | null }[];
+  routes: { method: string; path: string; file: string; line: number }[];
+  frameworks: string[];
+  packages: {
+    name: string;
+    version: string;
+    dev: boolean;
+    ecosystem: string;
+    declared: boolean;
+    /** Number of files importing it; null when that can't be determined. */
+    used_in: number | null;
+  }[];
+  central_files: { path: string; used_by: number }[];
+  cycles: string[][];
+  missing_imports: { file: string; import: string }[];
+}
+
+/** AI explanation. Every business rule quotes a line that was found in the code. */
+export interface ProjectUnderstanding {
+  purpose: string;
+  summary: string;
+  architecture_style: string;
+  architecture: string;
+  modules: Record<string, string>;
+  business_rules: { title: string; description: string; file: string; line: number; evidence: string }[];
+  workflows: { name: string; steps: string[] }[];
+  open_questions: string[];
+  coverage: { files_total: number; files_read: number; files_partial: number };
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -137,6 +180,10 @@ export interface Project {
       comparison: { verdict: string; regressions: string[]; fixed: string[] };
     }[];
   };
+  /** null for projects uploaded before this existed */
+  structure: ProjectStructure | null;
+  understanding: ProjectUnderstanding | null;
+  understand_job: Job;
   verification: { level: "verified" | "unverified" | "pending" | "stale" | "failed"; message: string };
 }
 

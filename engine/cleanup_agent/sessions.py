@@ -9,6 +9,7 @@ Layout on disk (data/sessions/<id>/):
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import threading
 import time
@@ -19,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .analysis import analyze_project
+from .analysis.structure import build_structure
 from .config import Settings
 from .ingest import IngestResult, encode_source, language_for, read_source
 from .models import CATEGORIES, RISK_ORDER, FunctionInfo, Issue, stable_id
@@ -28,6 +30,9 @@ from .refactor.rule_fixes import build_rule_fix
 from .refactor.validate import validate_change
 from .testing import compare, detect_tests, prepare_workdir, run_suite
 from .textutil import line_slice, split_lines, to_lf
+from .understanding import refactor_context, understand_project, understanding_markdown
+
+log = logging.getLogger("cleanup_agent")
 
 AI_RISK_MAP = {"none": "safe", "low": "low", "medium": "medium", "high": "high"}
 
@@ -62,11 +67,16 @@ class Session:
         self.test_suites: list[dict] = []
         self.ai_job: dict = {"status": "idle"}
         self.test_job: dict = {"status": "idle"}
+        self.structure: dict | None = None  # computed facts, see analysis/structure.py
+        self.understanding: dict | None = None  # AI explanation, see understanding.py
+        self.understand_job: dict = {"status": "idle"}
+        self.understand_lock = threading.Lock()  # one explanation at a time; others wait and reuse it
         self.notes: list[str] = []
 
     # ---------------------------------------------------------------- persistence
     FIELDS = ("id", "name", "created", "source", "files", "functions", "issues", "suggestions", "skipped",
-              "excluded_dirs", "entry_map", "strip_prefix", "test_suites", "ai_job", "test_job", "notes")
+              "excluded_dirs", "entry_map", "strip_prefix", "test_suites", "ai_job", "test_job", "notes",
+              "structure", "understanding", "understand_job")
 
     def save(self) -> None:
         with self.lock:
@@ -85,7 +95,7 @@ class Session:
         for k in cls.FIELDS:
             if k in data:
                 setattr(s, k, data[k])
-        for job in (s.ai_job, s.test_job):
+        for job in (s.ai_job, s.test_job, s.understand_job):
             if job.get("status") == "running":  # server restarted mid-job
                 job["status"] = "error"
                 job["message"] = "Interrupted by a server restart."
@@ -159,6 +169,7 @@ class SessionStore:
 
 def run_analysis(session: Session, ingest: IngestResult, cfg: Settings) -> None:
     pa = analyze_project(session.root, ingest.files, cfg)
+    structure = build_structure(session.root, ingest.files, pa.sources, pa.functions)
     with session.lock:
         session.files = pa.files
         session.functions = [f.to_dict() for f in pa.functions]
@@ -168,6 +179,7 @@ def run_analysis(session: Session, ingest: IngestResult, cfg: Settings) -> None:
         session.entry_map = ingest.entry_map
         session.strip_prefix = ingest.strip_prefix
         session.test_suites = detect_tests(session.root, ingest.files)
+        session.structure = structure
         session.suggestions = {}
         for issue in pa.issues:
             _add_rule_suggestion(session, issue)
@@ -221,6 +233,48 @@ def _make_suggestion(session: Session, *, file, lang, start, end, original, prop
     }
 
 
+# ====================================================================== understanding the project
+
+def start_understand_job(session: Session, client) -> dict:
+    with session.lock:
+        if session.structure is None:
+            raise ReviewError("This project was uploaded before project explanations existed. Upload it again.")
+        if session.understand_job.get("status") == "running":
+            raise ReviewError("The project is already being read.", 409)
+        session.understand_job = {"status": "running", "started": _now(), "message": None}
+        session.save()
+    threading.Thread(target=_understand, args=(session, client), daemon=True).start()
+    return session.understand_job
+
+
+def _understand(session: Session, client, reuse: bool = False) -> None:
+    """Explain the project and store the result. Failures end up in understand_job, never raise."""
+    with session.understand_lock:
+        if reuse and session.understanding:
+            return
+        with session.lock:
+            session.understand_job = {"status": "running", "started": _now(), "message": None}
+            session.save()
+        try:
+            texts = {}
+            for f in session.files:
+                src = session.source_text(f["path"]) if f["status"] == "analyzed" else None
+                if src:
+                    texts[f["path"]] = src.text
+            result = understand_project(session.name, session.structure, session.functions, texts, client)
+            result["created"] = _now()
+            job = {"status": "done", "finished": _now(), "message": None}
+        except AIError as exc:
+            result, job = None, {"status": "error", "finished": _now(), "message": str(exc)}
+        except Exception:
+            log.exception("Could not explain project %s", session.id)
+            result, job = None, {"status": "error", "finished": _now(), "message": "Something went wrong while reading the project."}
+        with session.lock:
+            session.understanding = result or session.understanding
+            session.understand_job = job
+            session.save()
+
+
 # ====================================================================== AI job
 
 def start_ai_job(session: Session, cfg: Settings, function_ids: list[str] | None, limit: int | None,
@@ -250,8 +304,10 @@ def _ai_worker(session: Session, cfg: Settings, targets, refactorer: Refactorer)
             return {"function": fn.qualname, "file": fn.file, "outcome": "error", "detail": "file unreadable"}
         lines = split_lines(src.text)
         original_block = line_slice(lines, fn.start_line, fn.end_line)
+        context = refactor_context(session.structure, session.understanding, fn.file, fn.start_line, fn.end_line)
+        extra = {"project_context": context} if context else {}
         try:
-            proposal = refactorer.propose(fn.file, lang, src.text, fn, issues)
+            proposal = refactorer.propose(fn.file, lang, src.text, fn, issues, **extra)
         except AIError as exc:
             return {"function": fn.qualname, "file": fn.file, "outcome": "error", "detail": str(exc)}
         new_block = proposal.refactored_code
@@ -281,6 +337,9 @@ def _ai_worker(session: Session, cfg: Settings, targets, refactorer: Refactorer)
                 "detail": proposal.summary, "suggestion_id": sug["id"]}
 
     try:
+        # know what the code is for before changing it; if that fails, refactoring still works without it
+        if session.structure and hasattr(refactorer, "generate"):
+            _understand(session, refactorer, reuse=True)
         with ThreadPoolExecutor(max_workers=max(1, getattr(refactorer, "max_concurrency", cfg.ai_concurrency))) as pool:
             futures = {pool.submit(one, fn, issues): fn for fn, issues in targets}
             with session.lock:
@@ -577,6 +636,7 @@ def report_markdown(session: Session, cfg: Settings) -> str:
         f"- Unused imports: {d['unused_imports']}; unused variables: {d['unused_variables']}",
         f"- Suggested improvements: {d['suggestions_total']} (accepted {d['suggestions_by_status']['accepted']}, rejected {d['suggestions_by_status']['rejected']}, pending {d['suggestions_by_status']['pending']})",
         f"- Files modified in the cleaned project: {d['files_modified']}", "",
+        *understanding_markdown(session.structure, session.understanding),
         "## Verification", "", f"**{v['level'].upper()}** - {v['message']}", "",
         "## Accepted changes", "",
     ]

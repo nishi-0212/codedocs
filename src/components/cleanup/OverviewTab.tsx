@@ -73,7 +73,8 @@ export default function OverviewTab({
             {job.status === "running" ? "Refactoring…" : `Refactor the top ${config?.ai_max_functions ?? ""} functions`}
           </button>
           <span role="status" className="text-muted">
-            {job.status === "running" && `${job.done} of ${job.total} done`}
+            {job.status === "running" &&
+              (project.understand_job.status === "running" ? "Reading the project first" : `${job.done} of ${job.total} done`)}
             {job.status === "done" && `Finished with ${created} new suggestion${created === 1 ? "" : "s"}.${job.message ? ` ${job.message}` : ""}`}
             {job.status === "error" && <span className="text-danger">{job.message}</span>}
           </span>

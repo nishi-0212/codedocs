@@ -10,6 +10,9 @@ Clean up messy code, review every change, and turn the result into documentation
 - Paste code and get a cleaner version side by side, with the reasons for each change.
 - Upload a ZIP, files or a folder for a full report: duplicate code, complex or deeply nested functions,
   unused imports and variables, naming, error handling.
+- See what the project does: modules and how they depend on each other, packages, entry points, HTTP routes,
+  circular imports. AI adds the purpose, architecture, workflows and business rules, each rule backed by a line
+  that was found in the code. AI refactoring reads this first, so it knows what the code is for.
 - Rule-based fixes plus AI refactoring of the worst functions. Every proposal is syntax-checked and risk-rated.
 - Accept or reject each change, then download the cleaned project, a patch or a report.
   The original is never modified.

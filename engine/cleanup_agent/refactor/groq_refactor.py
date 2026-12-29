@@ -12,11 +12,11 @@ import os
 import time
 
 import httpx
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from ..config import Settings
 from ..models import FunctionInfo, Issue
-from .ai_refactor import (AIError, RefactorProposal, SNIPPET_SYSTEM_PROMPT, SYSTEM_PROMPT, build_prompt,
+from .ai_refactor import (AIError, ModelT, RefactorProposal, SNIPPET_SYSTEM_PROMPT, SYSTEM_PROMPT, build_prompt,
                           build_snippet_prompt)
 
 GROQ_URL = os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/") + "/chat/completions"
@@ -26,6 +26,7 @@ MAX_RETRIES = 4
 MAX_RETRY_WAIT = 60.0
 # A pasted snippet is cleaned while the browser waits, and the web host gives up after 120 s.
 INTERACTIVE_BUDGET = 90.0
+GENERATE_BUDGET = 240.0  # background work: long enough to wait out a rate limit
 
 _STR = {"type": "string"}
 PROPOSAL_SCHEMA = {
@@ -73,13 +74,15 @@ class GroqRefactorer:
         self.api_key = api_key or os.environ.get("GROQ_API_KEY", "")
         self.client = client or httpx.Client(timeout=httpx.Timeout(180.0, connect=15.0))
         self.max_concurrency = 1  # free-tier token-per-minute limits
+        self.project_chars = 14_000  # a free key allows few tokens per minute, prompt and answer together
         self.use_schema = self.model.startswith(STRICT_SCHEMA_PREFIXES)
 
-    def _body(self, prompt: str, system: str = SYSTEM_PROMPT) -> dict:
+    def _body(self, prompt: str, system: str = SYSTEM_PROMPT, instructions: str = JSON_INSTRUCTIONS,
+              schema: dict = PROPOSAL_SCHEMA, name: str = "refactor_proposal") -> dict:
         body = {
             "model": self.model,
             "messages": [
-                {"role": "system", "content": system + JSON_INSTRUCTIONS},
+                {"role": "system", "content": system + instructions},
                 {"role": "user", "content": prompt},
             ],
             "temperature": 0.1,
@@ -87,7 +90,7 @@ class GroqRefactorer:
         }
         if self.use_schema:
             body["response_format"] = {"type": "json_schema", "json_schema": {
-                "name": "refactor_proposal", "strict": True, "schema": PROPOSAL_SCHEMA}}
+                "name": name, "strict": True, "schema": schema}}
         else:
             body["response_format"] = {"type": "json_object"}
         if self.model.startswith("openai/gpt-oss"):
@@ -112,6 +115,8 @@ class GroqRefactorer:
                 if can_wait(wait):
                     time.sleep(wait)
                     continue
+            if r.status_code == 400 and attempt < 2 and _error_code(r) == "json_validate_failed":
+                continue  # the model produced broken JSON; a second try usually works
             if r.status_code >= 500 and attempt < MAX_RETRIES and can_wait(2 ** attempt):
                 time.sleep(2 ** attempt)
                 continue
@@ -124,20 +129,32 @@ class GroqRefactorer:
         if r.status_code == 404 or "decommissioned" in detail or "does not exist" in detail:
             raise AIError(f"Groq model '{self.model}' is not available. Set CLEANUP_GROQ_MODEL to a current model. ({detail})")
         if r.status_code == 429:
-            raise AIError("Groq rate limit reached (free tier). Wait a minute and run AI refactoring again for the rest.")
+            raise AIError("Groq rate limit reached (free tier). Wait a minute and try again; finished work is kept.")
         if r.status_code == 413:
             raise AIError("This code is too large for the Groq request limit.")
         raise AIError(f"Groq API error ({r.status_code}): {detail}")
 
-    def propose(self, path: str, lang: str, text: str, fn: FunctionInfo, issues: list[Issue]) -> RefactorProposal:
-        prompt = build_prompt(path, lang, text, fn, issues, FULL_FILE_LINE_LIMIT, CONTEXT_LINES)
+    def propose(self, path: str, lang: str, text: str, fn: FunctionInfo, issues: list[Issue],
+                project_context: str = "") -> RefactorProposal:
+        prompt = build_prompt(path, lang, text, fn, issues, FULL_FILE_LINE_LIMIT, CONTEXT_LINES, project_context)
         return self._complete(self._body(prompt))
+
+    def generate(self, system: str, prompt: str, output: type[ModelT]) -> ModelT:
+        schema = strict_schema(output)
+        instructions = "\n\nRespond with a single JSON object only (no markdown fences) matching this JSON schema:\n" + json.dumps(schema)
+        body = self._body(prompt, system, "" if self.use_schema else instructions, schema, "answer")
+        if "reasoning_effort" in body:
+            body["reasoning_effort"] = "low"  # long reasoning uses up the answer's token budget
+        return parse_answer(self._content(body, GENERATE_BUDGET), output)
 
     def clean_snippet(self, path: str, lang: str, text: str, issues: list[Issue]) -> RefactorProposal:
         return self._complete(self._body(build_snippet_prompt(path, lang, text, issues), SNIPPET_SYSTEM_PROMPT),
                               INTERACTIVE_BUDGET)
 
     def _complete(self, body: dict, budget: float | None = None) -> RefactorProposal:
+        return parse_proposal(self._content(body, budget))
+
+    def _content(self, body: dict, budget: float | None) -> str:
         data = self._post(body, budget)
         try:
             choice = data["choices"][0]
@@ -145,22 +162,47 @@ class GroqRefactorer:
         except (KeyError, IndexError, TypeError) as exc:
             raise AIError("Groq returned an unexpected response.") from exc
         if choice.get("finish_reason") == "length":
-            raise AIError("The proposal was too long and got cut off.")
-        return parse_proposal(content)
+            raise AIError("The answer was too long and got cut off.")
+        return content
+
+
+def strict_schema(model: type[BaseModel]) -> dict:
+    """The model's JSON schema in the form strict mode needs: no references, every key required."""
+    root = model.model_json_schema()
+    defs = root.pop("$defs", {})
+
+    def clean(node):
+        if isinstance(node, list):
+            return [clean(n) for n in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            return clean(defs[node["$ref"].rsplit("/", 1)[-1]])
+        out = {k: clean(v) for k, v in node.items() if k not in ("title", "properties")}
+        if "properties" in node:
+            out["properties"] = {k: clean(v) for k, v in node["properties"].items()}
+            out.update(additionalProperties=False, required=list(node["properties"]))
+        return out
+
+    return clean(root)
 
 
 def parse_proposal(content: str) -> RefactorProposal:
+    return parse_answer(content, RefactorProposal)
+
+
+def parse_answer(content: str, output: type[ModelT]) -> ModelT:
     raw = content.strip()
     if raw.startswith("```"):
         raw = raw.split("\n", 1)[1] if "\n" in raw else ""
         raw = raw.rsplit("```", 1)[0]
     start, end = raw.find("{"), raw.rfind("}")
     if start < 0 or end < start:
-        raise AIError("The model returned an unreadable proposal.")
+        raise AIError("The model returned an unreadable answer.")
     try:
-        return RefactorProposal.model_validate(json.loads(raw[start:end + 1]))
+        return output.model_validate(json.loads(raw[start:end + 1]))
     except (json.JSONDecodeError, ValidationError) as exc:
-        raise AIError("The model returned an unreadable proposal.") from exc
+        raise AIError("The model returned an unreadable answer.") from exc
 
 
 def _retry_wait(r: httpx.Response, attempt: int) -> float:
@@ -168,6 +210,13 @@ def _retry_wait(r: httpx.Response, attempt: int) -> float:
         return min(MAX_RETRY_WAIT, max(1.0, float(r.headers.get("retry-after", ""))))
     except ValueError:
         return min(MAX_RETRY_WAIT, 5.0 * (attempt + 1))
+
+
+def _error_code(r: httpx.Response) -> str:
+    try:
+        return str(r.json().get("error", {}).get("code", ""))
+    except (ValueError, AttributeError):
+        return ""
 
 
 def _error_message(r: httpx.Response) -> str:

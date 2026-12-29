@@ -6,7 +6,7 @@ exactly the function's line range; the result is then validated statically
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, TypeVar
 
 import anthropic
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from ..models import FunctionInfo, Issue
 from ..textutil import split_lines
 
 LANG_NAMES = {"python": "Python", "javascript": "JavaScript", "typescript": "TypeScript", "java": "Java", "php": "PHP"}
+ModelT = TypeVar("ModelT", bound=BaseModel)
 FULL_FILE_LINE_LIMIT = 1200
 CONTEXT_LINES = 120
 
@@ -120,7 +121,8 @@ def _numbered(lines: list[str], start: int, end: int) -> str:
 
 
 def build_prompt(path: str, lang: str, text: str, fn: FunctionInfo, issues: list[Issue],
-                 full_file_limit: int = FULL_FILE_LINE_LIMIT, context_lines: int = CONTEXT_LINES) -> str:
+                 full_file_limit: int = FULL_FILE_LINE_LIMIT, context_lines: int = CONTEXT_LINES,
+                 project_context: str = "") -> str:
     lines = split_lines(text)
     target = "".join(lines[fn.start_line - 1:fn.end_line])
     if len(lines) <= full_file_limit:
@@ -135,7 +137,9 @@ def build_prompt(path: str, lang: str, text: str, fn: FunctionInfo, issues: list
     issue_lines = "\n".join(
         f"- [{i.id}] {i.title} (lines {i.line}-{i.end_line}): {i.message}" for i in issues
     )
-    return f"""File: {path}
+    about = (f"What is known about the project (background only; the code itself is authoritative):\n"
+             f"<project>\n{project_context}\n</project>\n\n") if project_context else ""
+    return f"""{about}File: {path}
 Language: {LANG_NAMES.get(lang, lang)}
 
 {context_note}
@@ -159,16 +163,22 @@ class Refactorer:
         self.cfg = cfg
         self.client = client or anthropic.Anthropic()
         self.max_concurrency = cfg.ai_concurrency
+        self.project_chars = 150_000  # how much of a project fits in one understanding request
 
-    def propose(self, path: str, lang: str, text: str, fn: FunctionInfo, issues: list[Issue]) -> RefactorProposal:
-        return self._request(SYSTEM_PROMPT, build_prompt(path, lang, text, fn, issues))
+    def propose(self, path: str, lang: str, text: str, fn: FunctionInfo, issues: list[Issue],
+                project_context: str = "") -> RefactorProposal:
+        return self._request(SYSTEM_PROMPT, build_prompt(path, lang, text, fn, issues, project_context=project_context),
+                             RefactorProposal)
+
+    def generate(self, system: str, prompt: str, output: type[ModelT]) -> ModelT:
+        return self._request(system, prompt, output)
 
     def clean_snippet(self, path: str, lang: str, text: str, issues: list[Issue]) -> RefactorProposal:
         # the browser is waiting, and the web host gives up after 120 s
         client = self.client.with_options(timeout=90.0, max_retries=0)
-        return self._request(SNIPPET_SYSTEM_PROMPT, build_snippet_prompt(path, lang, text, issues), client)
+        return self._request(SNIPPET_SYSTEM_PROMPT, build_snippet_prompt(path, lang, text, issues), RefactorProposal, client)
 
-    def _request(self, system: str, prompt: str, client: anthropic.Anthropic | None = None) -> RefactorProposal:
+    def _request(self, system: str, prompt: str, output: type[ModelT], client: anthropic.Anthropic | None = None) -> ModelT:
         kwargs = dict(
             model=self.cfg.ai_model,
             max_tokens=16000,
@@ -176,7 +186,7 @@ class Refactorer:
             output_config={"effort": self.cfg.ai_effort},
             system=system,
             messages=[{"role": "user", "content": prompt}],
-            output_format=RefactorProposal,
+            output_format=output,
         )
         if self.cfg.ai_use_fallbacks:
             # On a safety-classifier decline, the API re-runs the request on a fallback model.
@@ -199,13 +209,13 @@ class Refactorer:
             raise AIError("Could not reach the Claude API (network error).") from exc
 
         if response.stop_reason == "refusal":
-            raise AIError("The model declined to refactor this code.")
+            raise AIError("The model declined to work on this code.")
         if response.stop_reason == "max_tokens":
-            raise AIError("The proposal was too long and got cut off.")
-        proposal = response.parsed_output
-        if proposal is None:
-            raise AIError("The model returned an unreadable proposal.")
-        return proposal
+            raise AIError("The answer was too long and got cut off.")
+        parsed = response.parsed_output
+        if parsed is None:
+            raise AIError("The model returned an unreadable answer.")
+        return parsed
 
 
 def make_refactorer(cfg: Settings):
