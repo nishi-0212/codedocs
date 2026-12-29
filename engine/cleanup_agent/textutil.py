@@ -6,6 +6,15 @@ import re
 _LINE_RE = re.compile(r"[^\n]*\n|[^\n]+$")
 
 
+def md_text(text: str) -> str:
+    """Free text for one line of Markdown: names like __init__, * and < stay as written; `code` stays code."""
+    parts = re.split(r"(`[^`]*`)", " ".join(text.split()))
+    for n in range(0, len(parts), 2):
+        escaped = re.sub(r"([\\*<\[\]|])", r"\\\1", parts[n])
+        parts[n] = re.sub(r"\b_+|_+\b", lambda m: "\\_" * len(m.group()), escaped)
+    return "".join(parts)
+
+
 def split_lines(text: str) -> list[str]:
     """Split on '\\n' only (str.splitlines also splits on \\x0c, \\u2028, ...,
     which would disagree with the line numbers reported by parsers)."""

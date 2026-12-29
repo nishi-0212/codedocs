@@ -20,7 +20,9 @@ Clean up messy code, review every change, and turn the result into documentation
   tools and learning resources with the reason they fit this project. AI adds design observations, libraries and
   features to build next, with steps. Its suggestions must name real files, and packages are looked up in npm, PyPI
   or Packagist.
-- Accept or reject each change, then download the cleaned project, a patch or a report.
+- Read one report on everything above, from what the project does to what could be built next. Print it, save it as
+  PDF or download it as Markdown.
+- Accept or reject each change, then download the cleaned project or a patch.
   The original is never modified.
 
 **Document** (any language)

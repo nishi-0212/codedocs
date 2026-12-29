@@ -11,7 +11,7 @@ from .analysis import analyze_file
 from .analysis.duplicates import find_duplicate_blocks, find_repeated_logic
 from .config import Settings
 from .models import CATEGORIES, FunctionInfo, Issue
-from .textutil import line_slice, split_lines, to_lf
+from .textutil import line_slice, md_text, split_lines, to_lf
 
 CROSS_FILE = ("duplicate_code", "repeated_logic")
 MAX_LISTED = 100
@@ -178,7 +178,7 @@ def comparison_markdown(c: dict) -> list[str]:
     out += [f"| {m['label']} | {m['before']} | {m['after']} | {'' if m['verdict'] == 'neutral' else m['verdict']} |" for m in c["metrics"]]
     out += ["", f"Issues fixed: {c['fixed_total']}. New issues: {c['new_total']}.", ""]
     if c["new"]:
-        out += ["New issues introduced by the changes:", ""] + [f"- `{i['file']}:{i['line']}` {i['title']}" for i in c["new"]] + [""]
+        out += ["New issues introduced by the changes:", ""] + [f"- `{i['file']}:{i['line']}` {md_text(i['title'])}" for i in c["new"]] + [""]
     if c["functions"]:
         def nums(x):
             return f"{x['complexity']} / {x['nesting']} / {x['lines']}" if x else "-"
@@ -187,11 +187,11 @@ def comparison_markdown(c: dict) -> list[str]:
                 for f in c["functions"]] + [""]
     out += ["### Checks", ""]
     for s in c["checks"]:
-        out.append(f"- `{s['file']}:{s['line']}` {s['title']}: {s['passed']} of {s['total']} checks passed, risk {s['risk']}"
-                   + (f". Failed: {'; '.join(s['failed'])}" if s["failed"] else ""))
+        out.append(f"- `{s['file']}:{s['line']}` {md_text(s['title'])}: {s['passed']} of {s['total']} checks passed, risk {s['risk']}"
+                   + (f". Failed: {md_text('; '.join(s['failed']))}" if s["failed"] else ""))
     out.append("")
     if c["rules"]:
         out += ["### Business rules in the changed code", "", "Confirm that each one still works as described.", ""]
-        out += [f"- {r['title']} (originally `{r['file']}:{r['line']}`): "
+        out += [f"- {md_text(r['title'])} (originally `{r['file']}:{r['line']}`): "
                 + ("the quoted line was rewritten" if r["rewritten"] else "the quoted line is the same, the code around it changed") for r in c["rules"]] + [""]
     return out

@@ -11,7 +11,7 @@ import re
 from pydantic import BaseModel, Field
 
 from .analysis.structure import is_test_path
-from .textutil import split_lines, to_lf
+from .textutil import md_text, split_lines, to_lf
 
 MIN_EVIDENCE_CHARS = 8
 CONTEXT_CHARS = 1800
@@ -241,17 +241,17 @@ def understanding_markdown(structure: dict | None, understanding: dict | None) -
     out = ["## What the project does", ""]
     if u:
         c = u["coverage"]
-        out += [u["purpose"], "", u["summary"], "",
+        out += [md_text(u["purpose"]), "", md_text(u["summary"]), "",
                 f"_Written by AI from the structure of the whole project and the source of {c['files_read']} of "
                 f"{c['files_total']} files" + (f" (plus parts of {c['files_partial']})" if c["files_partial"] else "") + "._", ""]
     else:
-        out += [structure["description"] or "_The AI explanation has not been generated for this project._", ""]
-    out += ["## Architecture", ""]
+        out += [md_text(structure["description"] or "") or "_The AI explanation has not been generated for this project._", ""]
+    out += ["### Architecture", ""]
     if u:
-        out += [f"**{u['architecture_style']}.** {u['architecture']}", ""]
+        out += [f"**{md_text(u['architecture_style'])}.** {md_text(u['architecture'])}", ""]
     out += ["| Module | Files | Lines | Responsibility | Depends on |", "|---|---|---|---|---|"]
     for m in structure["modules"]:
-        role = u.get("modules", {}).get(m["path"], "Tests" if m["is_tests"] else "").replace("|", "\\|").replace("\n", " ")
+        role = md_text(u.get("modules", {}).get(m["path"], "Tests" if m["is_tests"] else ""))
         out.append(f"| `{m['path']}` | {m['files']} | {m['lines']} | {role} | {', '.join(f'`{d}`' for d in m['depends_on'])} |")
     out.append("")
     if structure["frameworks"]:
@@ -259,12 +259,12 @@ def understanding_markdown(structure: dict | None, understanding: dict | None) -
     if structure["entry_points"]:
         out += ["Entry points:", ""] + [f"- `{e['path']}`: {e['reason']}" for e in structure["entry_points"]] + [""]
     if u.get("workflows"):
-        out += ["## Main workflows", ""]
+        out += ["### Main workflows", ""]
         for w in u["workflows"]:
-            out += [f"### {w['name']}", ""] + [f"{i}. {s}" for i, s in enumerate(w["steps"], 1)] + [""]
+            out += [f"**{md_text(w['name'])}**", ""] + [f"{i}. {md_text(s)}" for i, s in enumerate(w["steps"], 1)] + [""]
     if u.get("business_rules"):
-        out += ["## Business rules", ""]
-        out += [f"- **{r['title']}** (`{r['file']}:{r['line']}`): {r['description']}" for r in u["business_rules"]] + [""]
+        out += ["### Business rules", ""]
+        out += [f"- **{md_text(r['title'])}** (`{r['file']}:{r['line']}`): {md_text(r['description'])}" for r in u["business_rules"]] + [""]
     if u.get("open_questions"):
-        out += ["## Open questions", ""] + [f"- {q}" for q in u["open_questions"]] + [""]
+        out += ["### Questions the code doesn't answer", ""] + [f"- {md_text(q)}" for q in u["open_questions"]] + [""]
     return out

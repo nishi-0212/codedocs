@@ -5,6 +5,7 @@ import zipfile
 
 from fastapi.testclient import TestClient
 
+from cleanup_agent.testing import compare, run_suite
 from cleanup_agent.app import create_app
 from cleanup_agent.refactor.ai_refactor import RefactorProposal
 from conftest import make_zip, sample_zip, wait_for
@@ -234,3 +235,23 @@ def test_pasted_snippet_is_analyzed(cfg):
     view = c.get(f"/api/sessions/{r.json()['session_id']}").json()
     cats = {i["category"] for i in view["issues"]}
     assert "unused_import" in cats and "error_handling" in cats
+
+
+def test_a_pytest_config_above_the_project_does_not_affect_its_tests(tmp_path):
+    (tmp_path / "pytest.ini").write_text("[pytest]\naddopts = --no-such-option\n")
+    suite = {"id": "pytest", "runner": "pytest", "cwd": "."}
+    runs = {}
+    for name in ("before", "after"):
+        (tmp_path / name / "tests").mkdir(parents=True)
+        (tmp_path / name / "tests" / "test_a.py").write_text("def test_a():\n    pass\n")
+        runs[name] = run_suite(suite, tmp_path / name, name, 60)
+    assert list(runs["before"]["tests"].values()) == ["passed"], runs["before"]["output"]
+    assert compare(runs["before"], runs["after"])["verdict"] == "no_regressions"
+
+
+def test_the_projects_own_pytest_config_is_kept(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[tool.pytest.ini_options]\npython_functions = "check_*"\n')
+    (tmp_path / "test_a.py").write_text("def check_a():\n    pass\n")
+    r = run_suite({"id": "pytest", "runner": "pytest", "cwd": "."}, tmp_path, "before", 60)
+    assert r["counts"]["passed"] == 1, r["output"]
+    assert not (tmp_path / "pytest.ini").exists()

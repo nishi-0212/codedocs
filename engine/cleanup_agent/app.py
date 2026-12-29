@@ -22,13 +22,15 @@ from .ingest import IngestError, extract_zip, language_for, save_uploaded_files,
 from .quick import QuickCleanError, quick_clean
 from .refactor.ai_refactor import make_refactorer
 from .security import CLIENT_HEADER, TICKET_HEADER, TOKEN_HEADER, RateLimiter, token_matches, verify_ticket
+from .report import report_markdown
 from .sessions import (
     ReviewError, Session, SessionStore, build_output_zip, bulk_status, cleaned_sources, combined_patch, comparison, dashboard,
-    file_diff, issues_sorted, report_markdown, run_analysis, set_status, start_ai_job, start_test_job,
+    file_diff, issues_sorted, run_analysis, set_status, start_ai_job, start_test_job,
     start_advice_job, start_understand_job, verification_status,
 )
 
 log = logging.getLogger("cleanup_agent")
+REPORT_PAGE_ISSUES = 300  # the page shows this many; the download has all
 
 EXPIRY_CHECK_SECONDS = 15 * 60
 MAX_JSON_BYTES = 1024 * 1024
@@ -345,11 +347,15 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
         return PlainTextResponse(combined_patch(s) or "# No accepted changes.\n",
                                  headers=_attachment(f"{s.name}-cleanup.patch"))
 
+    @app.get("/api/sessions/{sid}/report")
+    def report(sid: str):
+        return {"markdown": report_markdown(get_session(sid), cfg, max_issues=REPORT_PAGE_ISSUES)}
+
     @app.get("/api/sessions/{sid}/download/report")
     def download_report(sid: str):
         s = get_session(sid)
         return PlainTextResponse(report_markdown(s, cfg), media_type="text/markdown",
-                                 headers=_attachment(f"{s.name}-cleanup-report.md"))
+                                 headers=_attachment(f"{s.name}-report.md"))
 
     return app
 

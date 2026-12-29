@@ -136,11 +136,25 @@ def parse_junit(path: Path) -> dict[str, str]:
     return results
 
 
+def _has_pytest_config(root: Path) -> bool:
+    if (root / "pytest.ini").exists() or (root / ".pytest.ini").exists():
+        return True
+    for name, section in (("pyproject.toml", "[tool.pytest"), ("tox.ini", "[pytest]"), ("setup.cfg", "[tool:pytest]")):
+        path = root / name
+        if path.is_file() and section in path.read_text(encoding="utf-8", errors="replace"):
+            return True
+    return False
+
+
 def run_suite(suite: dict, workdir: Path, label: str, timeout: int) -> dict:
     env = _scrubbed_env(workdir)
     out_file = workdir / f".cleanup_junit_{label}_{re.sub(r'[^A-Za-z0-9]', '_', suite['id'])}.xml"
     cwd = (workdir / suite["cwd"]).resolve()
     if suite["runner"] == "pytest":
+        # Without a config file here, pytest uses one from a parent folder. Then its settings apply to these tests, and
+        # test names contain the path of this copy, so the runs before and after can't be matched.
+        if not _has_pytest_config(cwd):
+            (cwd / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
         cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "junit_family=xunit2",
                f"--junitxml={out_file}"]
     else:

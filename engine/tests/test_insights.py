@@ -128,8 +128,8 @@ def test_advice_reads_the_project_first_and_ends_up_in_the_report(advisor, cfg):
     assert s["advice_job"]["status"] == "done" and [i["title"] for i in s["advice"]["ideas"]] == ["CSV export"]
 
     report = c.get(f"/api/sessions/{sid}/download/report").text
-    order = ["## Summary", "## What the project does", "## What was cleaned up", "## Verification",
-             "## Recommended tools and resources", "## Technical insights", "## Future development", "## Appendix"]
+    order = ["## Summary", "## What the project does", "## What was cleaned up", "## Recommended tools and resources",
+             "## Technical insights", "## Future development", "## Appendix"]
     positions = [report.index(h) for h in order]
     assert positions == sorted(positions)
     assert "[pydantic](https://pypi.org/project/pydantic/)" in report and "### CSV export (effort: small)" in report

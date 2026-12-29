@@ -13,6 +13,7 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, Field
 
+from .textutil import md_text
 from .understanding import build_understanding_prompt
 
 REGISTRIES = {
@@ -163,7 +164,7 @@ def tools_markdown(insights: dict | None, advice: dict | None) -> list[str]:
         out += ["### Tools", ""] + [f"- [{t['name']}]({t['url']}) ({t['purpose']}): {t['why']}" for t in insights["tools"]] + [""]
     if advice and advice["libraries"]:
         out += ["### Libraries (suggested by AI)", ""]
-        out += [f"- {f'[{x['name']}]({x['url']})' if x['url'] else x['name']}: {x['why']} Used in: {', '.join(f'`{f}`' for f in x['files'])}"
+        out += [f"- {f'[{x['name']}]({x['url']})' if x['url'] else x['name']}: {md_text(x['why'])} Used in: {', '.join(f'`{f}`' for f in x['files'])}"
                 for x in advice["libraries"]] + [""]
     if insights["resources"]:
         out += ["### Documentation, guides and research", ""] + [f"- [{r['title']}]({r['url']}): {r['why']}" for r in insights["resources"]] + [""]
@@ -175,14 +176,14 @@ def insights_markdown(insights: dict | None, advice: dict | None) -> list[str]:
         return []
     out = ["## Technical insights", ""]
     for f in insights["findings"]:
-        out += [f"### {f['title']} ({f['area']}, {f['severity']})", "", f["detail"], "", f"**What to do:** {f['action']}", ""]
-        out += [f"- {e}" for e in f["evidence"]]
+        out += [f"### {md_text(f['title'])} ({f['area']}, {f['severity']})", "", md_text(f["detail"]), "", f"**What to do:** {md_text(f['action'])}", ""]
+        out += [f"- {md_text(e)}" for e in f["evidence"]]
         if f["evidence_total"] > len(f["evidence"]):
             out.append(f"- and {f['evidence_total'] - len(f['evidence'])} more")
         out.append("")
     if advice and advice["weaknesses"]:
         out += ["### Design observations (by AI)", ""]
-        out += [f"- **{w['title']}** ({', '.join(f'`{f}`' for f in w['files'])}): {w['explanation']} {w['improvement']}" for w in advice["weaknesses"]] + [""]
+        out += [f"- **{md_text(w['title'])}** ({', '.join(f'`{f}`' for f in w['files'])}): {md_text(w['explanation'])} {md_text(w['improvement'])}" for w in advice["weaknesses"]] + [""]
     return out
 
 
@@ -191,10 +192,10 @@ def ideas_markdown(advice: dict | None) -> list[str]:
     if not advice or not advice["ideas"]:
         return out + ["_AI ideas have not been generated for this project._", ""]
     for i in advice["ideas"]:
-        out += [f"### {i['title']} (effort: {i['effort']})", "", i["value"], ""]
-        out += [f"{n}. {s}" for n, s in enumerate(i["steps"], 1)]
+        out += [f"### {md_text(i['title'])} (effort: {i['effort']})", "", md_text(i["value"]), ""]
+        out += [f"{n}. {md_text(s)}" for n, s in enumerate(i["steps"], 1)]
         out += ["", f"- Builds on: {', '.join(f'`{f}`' for f in i['builds_on'])}"]
         if i["tools"]:
-            out.append(f"- Needs: {', '.join(i['tools'])}")
-        out += [f"- Watch out: {i['watch_out']}", ""]
+            out.append(f"- Needs: {md_text(', '.join(i['tools']))}")
+        out += [f"- Watch out: {md_text(i['watch_out'])}", ""]
     return out

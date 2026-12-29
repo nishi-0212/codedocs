@@ -90,6 +90,7 @@ export interface TestRun {
 interface Job {
   status: "idle" | "running" | "done" | "error";
   message?: string | null;
+  finished?: string;
 }
 
 /** Facts computed from the code, without AI. */

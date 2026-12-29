@@ -19,10 +19,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .advice import advise_project, ideas_markdown, insights_markdown, tools_markdown
+from .advice import advise_project
 from .analysis import analyze_project
 from .analysis.structure import build_structure
-from .comparison import compare_project, comparison_markdown
+from .comparison import compare_project
 from .config import Settings
 from .ingest import IngestResult, encode_source, language_for, read_source
 from .insights import build_insights
@@ -34,7 +34,7 @@ from .refactor.validate import validate_change
 from .refactor.values import check_values
 from .testing import compare, detect_tests, prepare_workdir, run_suite
 from .textutil import line_slice, split_lines, to_lf
-from .understanding import refactor_context, understand_project, understanding_markdown
+from .understanding import refactor_context, understand_project
 
 log = logging.getLogger("cleanup_agent")
 
@@ -678,46 +678,6 @@ def dashboard(session: Session) -> dict:
         "files_modified": len({s["file"] for s in sugs if s["status"] == "accepted"}),
         "top_files": [{"path": f["path"], "issues": f["issues"]} for f in top_files],
     }
-
-
-def report_markdown(session: Session, cfg: Settings) -> str:
-    d = dashboard(session)
-    v = verification_status(session, cfg)
-    lines = [
-        f"# Code Cleanup Report - {session.name}", "",
-        f"Generated {_now()}", "",
-        "## Summary", "",
-        f"- Files scanned: {d['files_scanned']} (skipped {d['files_skipped']}, dependency/build folders excluded: {d['files_excluded']})",
-        f"- Functions analyzed: {d['functions']}",
-        f"- Issues detected: {d['total_issues']} (high {d['by_severity']['high']}, medium {d['by_severity']['medium']}, low {d['by_severity']['low']})",
-        f"- Duplicate code blocks: {d['duplicate_blocks']} ({d['duplicate_copies']} copies); repeated-logic groups: {d['repeated_logic']}",
-        f"- Complex / long / deeply nested functions: {d['complex_functions']}",
-        f"- Unused imports: {d['unused_imports']}; unused variables: {d['unused_variables']}",
-        f"- Suggested improvements: {d['suggestions_total']} (accepted {d['suggestions_by_status']['accepted']}, rejected {d['suggestions_by_status']['rejected']}, pending {d['suggestions_by_status']['pending']})",
-        f"- Files modified in the cleaned project: {d['files_modified']}", "",
-        *understanding_markdown(session.structure, session.understanding),
-        "## What was cleaned up", "",
-    ]
-    accepted = sorted((s for s in session.suggestions.values() if s["status"] == "accepted"), key=lambda s: (s["file"], s["start_line"]))
-    if not accepted:
-        lines.append("_None._")
-    for s in accepted:
-        lines.append(f"### {s['title']} - `{s['file']}` lines {s['start_line']}-{s['end_line']} (risk: {s['risk']})")
-        lines.append("")
-        lines.append(s["summary"])
-        for c in s["changes"]:
-            lines.append(f"- {c}")
-        for n in s["risk_notes"]:
-            lines.append(f"- Risk note: {n}")
-        lines.append("")
-    lines += ["", *(comparison_markdown(comparison(session, cfg)) if d["files_modified"] else []),
-              "## Verification", "", f"**{v['level'].upper()}** - {v['message']}", "",
-              *tools_markdown(session.insights, session.advice), *insights_markdown(session.insights, session.advice),
-              *ideas_markdown(session.advice)]
-    lines += ["## Appendix: all issues found in the original code", ""]
-    for i in sorted(issues_sorted(session.issues), key=lambda i: (i["file"], i["line"])):
-        lines.append(f"- `{i['file']}:{i['line']}` [{CATEGORIES.get(i['category'], i['category'])}, {i['severity']}] {i['title']}")
-    return "\n".join(lines) + "\n"
 
 
 def issues_sorted(issues: list[dict]) -> list[dict]:
