@@ -1,133 +1,108 @@
-# 📄 CodeDocs — Code to Technical Documentation
+# CodeDocs
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=nextdotjs)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org)
-[![Groq](https://img.shields.io/badge/LLM-Groq%20GPT--OSS-orange)](https://console.groq.com)
-[![Vercel](https://img.shields.io/badge/Deployed-Vercel-black?logo=vercel)](https://codedocs-seven.vercel.app/)
+Clean up messy code, review every change, and turn the result into documentation.
 
-**CodeDocs** turns source code in any language into clear technical documentation: a full reference, README, API docs, inline docstrings, or an architecture overview. Output streams in live, saves to a personal library, and exports as Markdown.
+**Live:** https://codedocs-seven.vercel.app
 
-👉 **[Try the Live App](https://codedocs-seven.vercel.app/)**
+## What it does
 
----
+**Clean up** (Python, JavaScript, TypeScript, Java, PHP)
+- Paste code and get a cleaner version side by side, with the reasons for each change.
+- Upload a ZIP, files or a folder for a full report: duplicate code, complex or deeply nested functions,
+  unused imports and variables, naming, error handling.
+- Rule-based fixes plus AI refactoring of the worst functions. Every proposal is syntax-checked and risk-rated.
+- Accept or reject each change, then download the cleaned project, a patch or a report.
+  The original is never modified.
 
-## 🎯 Why CodeDocs
+**Document** (any language)
+- Five styles: technical doc, README, API reference, docstrings, architecture overview.
+- Streams as it writes, and saves to a searchable Library in your browser.
 
-Documentation is the first thing skipped and the first thing to go stale. A general chatbot gives inconsistent structure, can invent behavior the code doesn't have, and adds unrequested code reviews. CodeDocs documents only what the code does, in a fixed structure per style, with no suggestions or critique.
+**Together**
+- *Document it* sends cleaned code to the doc writer. *Document project* does the same for a project,
+  with your accepted changes applied.
+- *Clean up* in the document workspace sends code the other way.
 
-## 🧠 How It Works
-
-```text
-Code + style + model
-        │
-        ▼
-POST /api/generate ──► validate ──► per-IP rate limit
-        │
-        ▼
-split into chunks (file / line boundaries)
-        │
-        ▼
-Groq GPT-OSS (streaming, one request per chunk)
-        │
-        ▼
-tokens piped to the browser ──► live Markdown ──► saved to Library
-```
-
-1. The browser sends the code, the chosen style and the model to the API route.
-2. The server validates size, model and style, then applies a rate limit.
-3. Large inputs are split into chunks that fit the model's token budget.
-4. Each chunk is streamed from Groq. Source is wrapped in delimiters and treated only as material to document, so instructions hidden in code are ignored.
-5. A mid-stream failure appends an error marker so the UI shows a clear message.
-
-## ✨ Features
-
-- Any language, auto-detected (Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby, Swift, Kotlin, SQL, shell and more)
-- Five styles: technical doc, README, API reference, inline docstrings, architecture overview
-- Live streaming with Preview and raw Markdown views
-- Multi-file input via upload or drag and drop
-- Library with search, style filters, rename, delete with undo, and Clear all
-- Full-page reader with a table of contents
-- Command palette (`Ctrl/Cmd + K`), `Ctrl/Cmd + Enter` to generate, `Esc` to stop
-- Pastel Linear-style UI with light and dark themes, responsive on mobile
-- API key stays on the server, history stays in the browser
-
-## 📁 Project Structure
+## How it fits together
 
 ```text
-src/
-├── app/
-│   ├── api/generate/route.ts    the whole backend (streaming endpoint)
-│   ├── page.tsx                 landing page
-│   ├── (app)/                   /workspace, /library, /doc/[id]
-│   └── layout.tsx, globals.css  providers, design tokens, animations
-├── components/
-│   ├── providers.tsx, app-context.tsx, workspace-context.tsx
-│   ├── AppShell.tsx, Sidebar.tsx, PageHeader.tsx
-│   ├── Landing.tsx, WorkspaceView.tsx, LibraryView.tsx, DocPageView.tsx
-│   └── CodeEditor.tsx, DocView.tsx, CommandPalette.tsx, overlays.tsx
-└── lib/
-    ├── prompts.ts               prompts for each doc style
-    ├── groq.ts                  streaming client with retry on 429
-    └── chunk.ts, ratelimit.ts, models.ts, styles.ts, languages.ts, history.ts
+browser ──> web app (Next.js, Vercel) ──> Groq                documentation
+   │             └── /api/cleanup/* ──> engine (Python)  ──>  Groq or Claude
+   └── project upload, with a signed ticket ──────^
 ```
 
-## 🔧 Run Locally
+The engine keeps uploaded projects on disk and runs background jobs, so it is a container, not a serverless
+function. Normal calls go through the web app, which adds a shared secret. Project uploads go straight to
+the engine, because Vercel caps request bodies at about 4 MB; they carry a ticket that expires after 10 minutes.
 
-Requires Node.js 18.18 or newer.
+| Path | What |
+| --- | --- |
+| `src/app`, `src/components` | Pages and UI (`components/cleanup` for the cleanup screens) |
+| `src/app/api/generate` | Documentation endpoint |
+| `src/proxy.ts`, `src/lib/engine.ts` | Link to the engine: forwarding, secret, upload tickets |
+| `engine/cleanup_agent` | Analysis, refactoring, validation, review sessions, API |
+| `engine/samples/messy_shop` | A deliberately messy project to try |
+
+## Run locally
+
+Needs Node.js 20.9+ and Python 3.12+.
 
 ```bash
-git clone https://github.com/nishi-0212/codedocs.git
-cd codedocs
 npm install
-cp .env.example .env.local     # add your Groq key (https://console.groq.com/keys)
-npm run dev
+pip install -r engine/requirements.txt
+cp .env.example .env        # add your Groq key
+npm run dev                 # web app on :3000, engine on :8000
 ```
 
-Open http://localhost:3000.
+`npm run dev:web` starts only the web app.
 
-## ⚙️ Configuration
+Tests: `npm test` (Node 22.18+) and `cd engine && python -m pytest`.
+
+## Deploy
+
+1. **Engine, on Render:** New > Blueprint > this repository. Enter `GROQ_API_KEY` and a long random
+   `CLEANUP_ENGINE_TOKEN` (for example from `openssl rand -hex 32`). If your site is not
+   `codedocs-seven.vercel.app`, change `CLEANUP_ALLOWED_ORIGINS` in `render.yaml`.
+2. **Web app, on Vercel:** set `GROQ_API_KEY`, `ENGINE_URL` (the Render address) and the same
+   `CLEANUP_ENGINE_TOKEN`, then redeploy.
+
+Until `ENGINE_URL` is set, documentation works and the cleanup page says it is not configured.
+
+Any host that runs the `engine/Dockerfile` works. Run **one** instance: projects, jobs and rate limits live
+in that process and on its disk.
+
+## Configuration
+
+See [.env.example](.env.example) for the common settings. Further engine settings:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `GROQ_API_KEY` | required | Groq key. Server side only, never `NEXT_PUBLIC_` |
-| `MAX_INPUT_CHARS` | `100000` | Largest input accepted per request |
-| `CHUNK_CHARS` | `10000` | Characters per chunk (raise on a paid plan) |
-| `MAX_OUTPUT_TOKENS` | `4000` | Max tokens written per chunk |
-| `RATE_LIMIT_PER_MIN` | `12` | Requests per minute per IP |
-| `GROQ_BASE_URL` | Groq's URL | Point at a compatible proxy |
+| `ENGINE_PUBLIC_URL` | `ENGINE_URL` | Web app: engine address for browsers, if it differs |
+| `CLEANUP_AI_REQUESTS_PER_MIN` / `CLEANUP_UPLOADS_PER_MIN` | `12` / `6` | Limits per visitor |
+| `CLEANUP_ANALYSIS_CONCURRENCY` | `2` | Uploads analyzed at the same time |
+| `CLEANUP_MAX_UPLOAD_MB` / `CLEANUP_MAX_UNCOMPRESSED_MB` | `100` / `500` | Size limits |
+| `CLEANUP_SESSION_TTL_HOURS` | `24` | Uploaded projects are deleted after this |
+| `CLEANUP_DATA_DIR` | `engine/data` | Where projects are stored |
+| `CLEANUP_GROQ_MODEL` / `CLEANUP_AI_MODEL` | `openai/gpt-oss-120b` / `claude-opus-5-5` | Refactoring models |
+| `CLEANUP_AI_MAX_FUNCTIONS` | `12` | Functions refactored per run |
 
-Models (GPT-OSS 120B and 20B) live in `src/lib/models.ts`. Groq retires models regularly, so update that file if one disappears.
+All settings, including analysis thresholds, are in `engine/cleanup_agent/config.py`. Documentation models are
+in `src/lib/models.ts`; Groq retires models regularly, so update both if one disappears.
 
-## 🚀 Deploy
+## Security and privacy
 
-Push to GitHub, import the repo in Vercel, add `GROQ_API_KEY` as an environment variable, and deploy. Anywhere else: `npm run build && npm start`.
+- API keys stay on the servers. With a token set, the engine refuses calls that don't come from the web app.
+- Uploaded archives are treated as hostile: path traversal, symlinks and zip bombs are rejected.
+- Uploaded code is never executed unless `CLEANUP_ALLOW_TEST_EXECUTION=1`. Keep it off on public servers.
+- Uploaded projects can be opened by anyone who has the project link. They are deleted after a day, or at once
+  with the delete button. Documents stay in the browser.
+- Code you submit is sent to the AI provider. Don't submit secrets.
 
-## 📦 Tech Stack
+## Limitations
 
-| Layer | Tools |
-| --- | --- |
-| Framework | Next.js 14 (app router), React 18, TypeScript |
-| Styling | Tailwind CSS, CSS variables for theming |
-| Editor and rendering | CodeMirror, react-markdown, remark-gfm, rehype-highlight |
-| LLM | Groq API, GPT-OSS 120B / 20B (streaming) |
-| Hosting | Vercel |
-
-## ⚠️ Limitations
-
-- The rate limiter is in memory, so it is per server instance (fine for a demo, not a strict global limit).
-- Vercel's free plan caps a request at 60 seconds, so very large multi-chunk inputs can time out.
-- Defaults fit Groq's free tier (8K tokens per minute), so big inputs may pause between chunks.
-- No accounts. The Library lives in one browser's localStorage.
-- Output is model-generated. Review it before publishing.
-- Your code is sent to Groq. Don't paste secrets.
-
-## 🗺️ Roadmap
-
-- Redis-backed rate limiting
-- Export to `.docx` and PDF
-- Import a whole repo by URL
-- Accounts and a synced Library
-
-## About
-
-CodeDocs: paste code in any language, get clear technical documentation in seconds.
+- There are no accounts, so anyone who can open the site uses your AI quota, within the rate limits.
+- Render's free plan sleeps when idle, so the first cleanup can take about a minute. Its disk is temporary:
+  projects disappear when the service restarts.
+- Groq's free tier allows few tokens per minute, so AI refactoring of a project can take several minutes.
+- A document covers up to 100,000 characters. Larger projects are documented in part, and the app says so.
+- AI output can be wrong. Review it.

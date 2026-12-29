@@ -51,7 +51,7 @@ interface AppCtx {
   askConfirm: (c: ConfirmData) => void;
   closeConfirm: () => void;
 
-  fileInputRef: RefObject<HTMLInputElement>;
+  fileInputRef: RefObject<HTMLInputElement | null>;
   pickFiles: () => void;
 
   items: HistoryItem[];
@@ -153,7 +153,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const notify = useCallback((message: string, action?: ToastData["action"]) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ id: ++toastId.current, message, action });
-    toastTimer.current = setTimeout(() => setToast(null), action ? 6000 : 2600);
+    toastTimer.current = setTimeout(() => setToast(null), action ? 6000 : Math.max(2600, message.length * 60));
   }, []);
 
   /* ---- confirm ---- */

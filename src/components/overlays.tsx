@@ -6,6 +6,7 @@ import { MODELS } from "@/lib/models";
 import { DOC_STYLES, styleMeta } from "@/lib/styles";
 import { useApp } from "./app-context";
 import { useWorkspace } from "./workspace-context";
+import { useCleanup } from "./cleanup-context";
 import CommandPalette, { type Command } from "./CommandPalette";
 import { Icon } from "./icons";
 
@@ -14,12 +15,14 @@ function PaletteHost() {
   const router = useRouter();
   const app = useApp();
   const ws = useWorkspace();
+  const cleanup = useCleanup();
   const streaming = ws.status === "streaming";
 
   const commands = useMemo<Command[]>(() => {
     const go = (href: string) => () => router.push(href);
     return [
-      { id: "go-workspace", section: "Navigate", label: "Go to Workspace", run: go("/workspace") },
+      { id: "go-workspace", section: "Navigate", label: "Go to Document workspace", run: go("/workspace") },
+      { id: "go-cleanup", section: "Navigate", label: "Go to Clean up", run: go("/cleanup") },
       { id: "go-library", section: "Navigate", label: "Go to Library", run: go("/library") },
       { id: "go-home", section: "Navigate", label: "Go to Home", run: go("/") },
       {
@@ -30,6 +33,13 @@ function PaletteHost() {
         run: streaming ? ws.stop : () => void ws.generate(),
       },
       { id: "new", section: "Actions", label: "New document", run: ws.newDoc },
+      {
+        id: "clean",
+        section: "Actions",
+        label: "Clean up the code in the workspace",
+        disabled: !ws.code.trim() || ws.multiFile,
+        run: () => cleanup.openWith(ws.code, ws.effectiveLang),
+      },
       { id: "upload", section: "Actions", label: "Upload files…", run: app.pickFiles },
       { id: "sample", section: "Actions", label: "Load example code", run: ws.loadSample },
       { id: "sidebar", section: "Actions", label: "Toggle sidebar", hint: `${app.modKey}\\`, run: app.toggleSidebar },
@@ -81,7 +91,7 @@ function PaletteHost() {
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [streaming, app.modKey, app.theme, app.items, ws.output, ws.style, ws.model, ws.displayTitle]);
+  }, [streaming, app.modKey, app.theme, app.items, ws.output, ws.style, ws.model, ws.displayTitle, ws.code]);
 
   return <CommandPalette onClose={() => app.setPaletteOpen(false)} commands={commands} />;
 }

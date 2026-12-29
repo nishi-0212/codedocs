@@ -76,7 +76,7 @@ async function toError(res: Response, model: string): Promise<GroqError> {
 export async function* streamCompletion(opts: StreamOptions): AsyncGenerator<string> {
   const key = process.env.GROQ_API_KEY;
   if (!key) {
-    throw new GroqError("The server is missing GROQ_API_KEY. Add it to .env.local and restart.", 500);
+    throw new GroqError("The server is missing GROQ_API_KEY. Add it to the server's environment and restart.", 500);
   }
   const base = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
 

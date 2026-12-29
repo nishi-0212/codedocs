@@ -1,3 +1,4 @@
+import { clientIp } from "../../../lib/engine";
 import { splitIntoChunks } from "../../../lib/chunk";
 import { GroqError, streamCompletion } from "../../../lib/groq";
 import { isModel, DEFAULT_MODEL } from "../../../lib/models";
@@ -24,9 +25,7 @@ function json(body: unknown, status: number, headers: Record<string, string> = {
 
 export async function POST(req: Request) {
   // ---- rate limit
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = fwd || req.headers.get("x-real-ip") || "local";
-  const rl = rateLimit(ip, envInt("RATE_LIMIT_PER_MIN", 12));
+  const rl = rateLimit(clientIp(req.headers), envInt("RATE_LIMIT_PER_MIN", 12));
   if (!rl.ok) {
     return json({ error: `Too many requests. Try again in ${rl.retryAfter}s.` }, 429, {
       "retry-after": String(rl.retryAfter),
@@ -58,7 +57,7 @@ export async function POST(req: Request) {
     typeof body.language === "string" && /^[\w+#.\- ]{1,40}$/.test(body.language) ? body.language : "auto";
 
   if (!process.env.GROQ_API_KEY) {
-    return json({ error: "The server is missing GROQ_API_KEY. Add it to .env.local and restart." }, 500);
+    return json({ error: "The server is missing GROQ_API_KEY. Add it to the server's environment and restart." }, 500);
   }
 
   // ---- plan

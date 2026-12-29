@@ -8,6 +8,8 @@ import { MODELS, isModel } from "@/lib/models";
 import { LANGUAGES, languageLabel } from "@/lib/languages";
 import { useApp } from "./app-context";
 import { useWorkspace } from "./workspace-context";
+import { useCleanup } from "./cleanup-context";
+import { CLEANUP_LANGS } from "@/lib/cleanup";
 import DocView from "./DocView";
 import PageHeader from "./PageHeader";
 import { Kbd, Orb, Segmented, Select } from "./ui";
@@ -24,6 +26,7 @@ const SPLIT_KEY = "cd-split";
 export default function WorkspaceView() {
   const { modKey, pickFiles, renameDoc } = useApp();
   const ws = useWorkspace();
+  const cleanup = useCleanup();
   const streaming = ws.status === "streaming";
 
   const [mobileTab, setMobileTab] = useState<"code" | "docs">("code");
@@ -135,7 +138,7 @@ export default function WorkspaceView() {
         progress={streaming}
         left={
           <>
-            <span className="hidden text-[13px] text-subtle sm:inline">Workspace</span>
+            <span className="hidden text-[13px] text-subtle sm:inline">Document</span>
             <span className="hidden text-subtle sm:inline">/</span>
             <input
               value={ws.title}
@@ -223,6 +226,17 @@ export default function WorkspaceView() {
                 onChange={ws.setLanguage}
                 options={ws.multiFile ? [{ value: "auto", label: "Per file" }] : languageOptions}
               />
+              {ws.effectiveLang in CLEANUP_LANGS && (
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={() => cleanup.openWith(ws.code, ws.effectiveLang)}
+                  title="Find problems in this code and get a cleaner version"
+                >
+                  <Icon.Bolt className="h-3.5 w-3.5" />
+                  Clean up
+                </button>
+              )}
               <button type="button" className="btn btn-quiet btn-sm" onClick={pickFiles} title="Upload files">
                 <Icon.Upload className="h-3.5 w-3.5" />
                 <span className="hidden xl:inline">Upload</span>

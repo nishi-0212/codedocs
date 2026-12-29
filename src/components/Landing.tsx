@@ -39,18 +39,18 @@ function Reveal({ children, i = 0, className = "" }: { children: ReactNode; i?: 
 }
 
 const FEATURES: { title: string; body: string; tone: "lavender" | "mint" | "sky" | "peach" | "rose" | "lemon"; icon: ReactNode }[] = [
-  { title: "Any language", body: "Python, TypeScript, Go, Rust, Java, SQL and more. The language is detected automatically.", tone: "lavender", icon: <Icon.Code /> },
+  { title: "Docs for any language", body: "Python, TypeScript, Go, Rust, Java, SQL and more. The language is detected automatically.", tone: "lavender", icon: <Icon.Code /> },
   { title: "Streams as it writes", body: "Docs appear token by token, so you can start reading while the rest is still being generated.", tone: "mint", icon: <Icon.Stream /> },
-  { title: "Whole projects", body: "Drop several files at once. Each one is documented in context with a clear file structure.", tone: "sky", icon: <Icon.Layers /> },
+  { title: "Find what to fix", body: "Duplicate code, tangled functions, unused imports and weak error handling, explained in plain language.", tone: "sky", icon: <Icon.Search /> },
   { title: "Five doc styles", body: "Full reference, README, API docs, docstrings in your code, or an architecture overview.", tone: "peach", icon: <Icon.File /> },
-  { title: "Library you control", body: "Every document is saved, searchable, renameable and exportable as Markdown.", tone: "rose", icon: <Icon.Library /> },
-  { title: "Private by design", body: "Your key stays on the server and your history stays in your browser. Nothing is stored remotely.", tone: "lemon", icon: <Icon.Lock /> },
+  { title: "You approve every change", body: "Compare old and new side by side with a risk rating, then accept or reject. Your original is never modified.", tone: "rose", icon: <Icon.Check /> },
+  { title: "Clear about your data", body: "Documents are saved only in your browser. Uploaded projects are deleted after about a day, or when you say so.", tone: "lemon", icon: <Icon.Lock /> },
 ];
 
 const STEPS = [
-  { n: "01", title: "Paste or drop code", body: "Type it in, upload files, or drag them onto the editor." },
-  { n: "02", title: "Pick a style", body: "Choose the kind of document you need and the model to write it." },
-  { n: "03", title: "Read, rename, export", body: "Docs stream in live, get saved to your Library and download as Markdown." },
+  { n: "01", title: "Paste or upload code", body: "Start with a snippet, a few files or a whole project as a ZIP." },
+  { n: "02", title: "Clean it up", body: "See the problems, review safer and simpler code, and keep the changes you like." },
+  { n: "03", title: "Document it", body: "Send the cleaned code straight to the doc writer and export the result as Markdown." },
 ];
 
 const LANGS = ["Python", "TypeScript", "JavaScript", "Go", "Rust", "Java", "C#", "C++", "C", "Ruby", "PHP", "Swift", "Kotlin", "SQL", "Shell", "Scala", "Dart", "Lua", "R", "YAML"];
@@ -119,7 +119,7 @@ export default function Landing() {
           </Link>
           <nav className="hidden items-center gap-1 text-[13px] text-muted md:flex">
             <a href="#features" className="rounded-lg px-3 py-1.5 transition-colors hover:bg-hover hover:text-fg">Features</a>
-            <a href="#styles" className="rounded-lg px-3 py-1.5 transition-colors hover:bg-hover hover:text-fg">Styles</a>
+            <a href="#styles" className="rounded-lg px-3 py-1.5 transition-colors hover:bg-hover hover:text-fg">Doc styles</a>
             <a href="#how" className="rounded-lg px-3 py-1.5 transition-colors hover:bg-hover hover:text-fg">How it works</a>
           </nav>
           <div className="flex items-center gap-2">
@@ -138,19 +138,22 @@ export default function Landing() {
         {/* hero */}
         <section className="mx-auto max-w-[1120px] px-5 pb-20 pt-16 text-center md:pt-24">
           <div className="rise inline-flex">
-            <Chip tone="lavender" dot>Powered by Groq · blazing fast</Chip>
+            <Chip tone="lavender" dot>Clean up and document, in one place</Chip>
           </div>
           <h1 className="rise mx-auto mt-6 max-w-[820px] text-[40px] font-semibold leading-[1.05] tracking-[-0.04em] sm:text-[58px]" style={{ "--i": 1 } as CSSProperties}>
-            Technical docs from code, <span className="text-gradient">written in seconds</span>
+            Cleaner code and clear docs, <span className="text-gradient whitespace-nowrap">in minutes</span>
           </h1>
           <p className="rise mx-auto mt-5 max-w-[560px] text-[16px] leading-relaxed text-muted" style={{ "--i": 2 } as CSSProperties}>
-            Paste code in any language and get clear, structured documentation. READMEs, API references, docstrings and architecture overviews.
+            Find and fix messy code, review every change, then turn it into READMEs, API references, docstrings and architecture overviews.
           </p>
           <div className="rise mt-8 flex flex-wrap items-center justify-center gap-2.5" style={{ "--i": 3 } as CSSProperties}>
             <Link href="/workspace" className="btn btn-primary !h-10 !px-5 !text-[14px]">
               Start documenting <Icon.Arrow className="h-4 w-4" />
             </Link>
-            <button type="button" className="btn btn-ghost !h-10 !px-5 !text-[14px]" onClick={ws.loadSample}>
+            <Link href="/cleanup" className="btn btn-ghost !h-10 !px-5 !text-[14px]">
+              Clean up code
+            </Link>
+            <button type="button" className="btn btn-quiet !h-10 !px-5 !text-[14px]" onClick={ws.loadSample}>
               Try an example
             </button>
           </div>
@@ -174,7 +177,7 @@ export default function Landing() {
         <section id="features" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 py-24">
           <Reveal>
             <h2 className="text-center text-[30px] font-semibold tracking-[-0.03em]">Everything you need, nothing you don&apos;t</h2>
-            <p className="mx-auto mt-3 max-w-[480px] text-center text-[14.5px] text-muted">A focused tool that does one thing well: turns code into documentation people can read.</p>
+            <p className="mx-auto mt-3 max-w-[480px] text-center text-[14.5px] text-muted">From messy code to something your team can read, change and trust.</p>
           </Reveal>
           <div className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f, i) => (
@@ -232,8 +235,8 @@ export default function Landing() {
           <Reveal>
             <div className="card relative overflow-hidden px-6 py-14 text-center">
               <div className="absolute inset-0 -z-10 opacity-50" style={{ background: "linear-gradient(120deg, var(--glow-a), transparent 50%, var(--glow-b))" }} />
-              <h2 className="text-[28px] font-semibold tracking-[-0.03em]">Stop writing docs by hand</h2>
-              <p className="mx-auto mt-2 max-w-[420px] text-[14.5px] text-muted">Your first document is one paste away.</p>
+              <h2 className="text-[28px] font-semibold tracking-[-0.03em]">Hand over code you&apos;re proud of</h2>
+              <p className="mx-auto mt-2 max-w-[420px] text-[14.5px] text-muted">Start with one paste. No account needed.</p>
               <Link href="/workspace" className="btn btn-primary mt-6 !h-10 !px-5 !text-[14px]">
                 Open the workspace <Icon.Arrow className="h-4 w-4" />
               </Link>
@@ -245,7 +248,7 @@ export default function Landing() {
       <footer className="relative z-10 border-t border-border">
         <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-5 py-6 text-[12.5px] text-subtle">
           <span className="flex items-center gap-2"><Icon.Logo className="h-4 w-4" /> CodeDocs</span>
-          <span>Powered by Groq. Your history never leaves your browser.</span>
+          <span>Code you submit is sent to an AI provider. Don&apos;t paste secrets.</span>
         </div>
       </footer>
     </div>

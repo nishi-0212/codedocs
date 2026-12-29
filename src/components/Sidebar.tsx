@@ -173,7 +173,8 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* nav */}
       <nav className="flex flex-none flex-col gap-0.5 px-2 pb-1" aria-label="Main">
-        <NavLink href="/workspace" active={pathname === "/workspace"} icon={<Icon.Code />} label="Workspace" onNavigate={nav} />
+        <NavLink href="/workspace" active={pathname === "/workspace"} icon={<Icon.Code />} label="Document" onNavigate={nav} />
+        <NavLink href="/cleanup" active={pathname === "/cleanup"} icon={<Icon.Sparkle />} label="Clean up" onNavigate={nav} />
         <NavLink
           href="/library"
           active={pathname === "/library" || pathname.startsWith("/doc/")}
@@ -231,7 +232,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* footer */}
       <div className="flex h-11 flex-none items-center justify-between border-t border-border px-3">
-        <span className="text-[11px] text-subtle">Powered by Groq</span>
+        <span className="text-[11px] text-subtle">AI output. Review before use.</span>
         <button type="button" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme" className="icon-btn">
           <span key={theme} className="inline-grid animate-popIn">
             {theme === "dark" ? <Icon.Sun /> : <Icon.Moon />}

@@ -43,11 +43,13 @@ export default function CodeEditor({
   onChange,
   language,
   onSubmit,
+  placeholderText = "Paste code here, or drop files anywhere on this pane…",
 }: {
   value: string;
   onChange: (v: string) => void;
   language: string;
   onSubmit: () => void;
+  placeholderText?: string;
 }) {
   // Keep the latest callback in a ref so the extension list only changes with the language.
   const submitRef = useRef(onSubmit);
@@ -57,7 +59,7 @@ export default function CodeEditor({
     const exts: Extension[] = [
       theme,
       syntaxHighlighting(highlight),
-      placeholder("Paste code here, or drop files anywhere on this pane…"),
+      placeholder(placeholderText),
       // Cmd/Ctrl+Enter generates (instead of CodeMirror's "insert blank line").
       Prec.highest(
         keymap.of([
@@ -74,7 +76,7 @@ export default function CodeEditor({
     const lang = cmLanguage(language);
     if (lang) exts.push(lang);
     return exts;
-  }, [language]);
+  }, [language, placeholderText]);
 
   return (
     <div className="cm-host absolute inset-0">

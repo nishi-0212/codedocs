@@ -1,0 +1,9 @@
+fastapi==0.141.1
+uvicorn==0.47.0
+python-multipart==0.0.32
+pydantic==2.13.5
+pyflakes==4.1.0
+anthropic==2.12.0
+httpx==0.28.1
+# Also needed at runtime: runs uploaded Python test suites when test execution is enabled.
+pytest==9.1.1

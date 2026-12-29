@@ -8,3 +8,10 @@ out
 next-env.d.ts
 .DS_Store
 .vercel
+
+# engine
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+/engine/data/

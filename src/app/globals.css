@@ -1050,3 +1050,97 @@ select option {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ------------------------------------------------------------------ */
+/* Code cleanup: diffs and code excerpts                               */
+/* ------------------------------------------------------------------ */
+.diff-wrap,
+.code-lines {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.diff {
+  width: 100%;
+  min-width: 760px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.diff th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 12px;
+  text-align: left;
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.diff th:first-child,
+.diff td:nth-child(2) {
+  border-right: 1px solid var(--border);
+}
+.diff td {
+  padding: 0 10px;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.diff .no,
+.code-lines .no {
+  width: 46px;
+  color: var(--subtle);
+  font-style: normal;
+  text-align: right;
+  user-select: none;
+}
+.diff .del,
+.code-lines .del {
+  background: color-mix(in srgb, var(--rose) 12%, transparent);
+}
+.diff .add,
+.code-lines .add {
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+}
+.diff .empty {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.diff mark {
+  color: inherit;
+  border-radius: 3px;
+}
+.diff .del mark {
+  background: color-mix(in srgb, var(--rose) 32%, transparent);
+}
+.diff .add mark {
+  background: color-mix(in srgb, var(--mint) 32%, transparent);
+}
+.code-lines {
+  margin: 0;
+  padding: 8px 0;
+  white-space: pre;
+}
+.code-lines > span {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 12px;
+}
+.code-lines .no {
+  display: inline-block;
+  margin-right: 12px;
+}
+.code-lines .hl {
+  background: color-mix(in srgb, var(--lemon) 12%, transparent);
+}
+.code-lines .hunk {
+  color: var(--lavender);
+}

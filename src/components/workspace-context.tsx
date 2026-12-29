@@ -17,7 +17,7 @@ import { detectLanguage, languageFromFilename, languageLabel } from "@/lib/langu
 import { ERROR_MARKER, fileMarker, hasFileMarkers, listFiles } from "@/lib/protocol";
 import { SAMPLE_CODE } from "@/lib/sample";
 import type { HistoryItem } from "@/lib/history";
-import { cleanOutput, deriveTitle, extractTitle, slugify, uid } from "@/lib/utils";
+import { cleanOutput, deriveTitle, extractTitle, saveText, slugify, uid } from "@/lib/utils";
 import { useApp } from "./app-context";
 
 export type Status = "idle" | "streaming" | "done" | "error";
@@ -56,7 +56,11 @@ interface WorkspaceCtx {
   loadSample: () => void;
   loadItem: (item: HistoryItem) => void;
   loadFiles: (files: File[]) => Promise<void>;
-  copyText: (text: string) => Promise<void>;
+  /** Opens the workspace with one piece of code. */
+  loadCode: (code: string, language: string) => void;
+  /** Opens the workspace with several files. */
+  loadSources: (files: { path: string; text: string }[], title: string) => void;
+  copyText: (text: string, message?: string) => Promise<void>;
   downloadMd: (text: string, name: string) => void;
 }
 
@@ -309,6 +313,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     goWorkspace();
   }, [cancelRun, resetOutput, goWorkspace]);
 
+  const loadCode = useCallback(
+    (text: string, lang: string, name = "") => {
+      cancelRun();
+      setCode(text);
+      setLanguage(lang);
+      setTitle(name.slice(0, 80));
+      resetOutput();
+      goWorkspace();
+    },
+    [cancelRun, resetOutput, goWorkspace],
+  );
+
+  const loadSources = useCallback(
+    (files: { path: string; text: string }[], name: string) =>
+      loadCode(files.map((f) => `${fileMarker(f.path)}\n${f.text.trimEnd()}\n`).join("\n"), "auto", name),
+    [loadCode],
+  );
+
   const loadItem = useCallback(
     (item: HistoryItem) => {
       cancelRun();
@@ -368,11 +390,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 
   const copyText = useCallback(
-    async (text: string) => {
+    async (text: string, message = "Markdown copied") => {
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
-        notify("Markdown copied");
+        notify(message);
       } catch {
         notify("Could not access the clipboard");
       }
@@ -382,15 +404,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const downloadMd = useCallback((text: string, name: string) => {
     if (!text) return;
-    const blob = new Blob([text + "\n"], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${slugify(name)}.md`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveText(text + "\n", `${slugify(name)}.md`, "text/markdown");
   }, []);
 
   /* ---------------- keyboard: Ctrl/Cmd+Enter generates, Esc stops ---------------- */
@@ -415,12 +429,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       title, setTitle, displayTitle,
       output, status, error, activeId, activeItem,
       detected, effectiveLang, multiFile, fileCount, stats,
-      generate, stop, newDoc, loadSample, loadItem, loadFiles, copyText, downloadMd,
+      generate, stop, newDoc, loadSample, loadItem, loadFiles, loadCode, loadSources, copyText, downloadMd,
     }),
     [
       code, language, style, model, title, displayTitle, output, status, error, activeId, activeItem,
       detected, effectiveLang, multiFile, fileCount, stats, generate, stop, newDoc, loadSample, loadItem, loadFiles,
-      copyText, downloadMd,
+      loadCode, loadSources, copyText, downloadMd,
     ],
   );
 

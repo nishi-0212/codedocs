@@ -5,9 +5,9 @@ import "./globals.css";
 import Providers from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "CodeDocs - Technical documentation from code",
+  title: "CodeDocs - Clean up and document your code",
   description:
-    "Paste code in any language and get clear, structured technical documentation in seconds. READMEs, API references, docstrings and architecture overviews.",
+    "Find and fix messy code, review every change, and generate READMEs, API references, docstrings and architecture overviews.",
 };
 
 export const viewport: Viewport = {
