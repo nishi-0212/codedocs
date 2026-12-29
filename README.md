@@ -14,6 +14,8 @@ Clean up messy code, review every change, and turn the result into documentation
   circular imports. AI adds the purpose, architecture, workflows and business rules, each rule backed by a line
   that was found in the code. AI refactoring reads this first, so it knows what the code is for.
 - Rule-based fixes plus AI refactoring of the worst functions. Every proposal is syntax-checked and risk-rated.
+- Compare before and after: issues, complexity, nesting and duplication are measured again with your changes
+  applied. Numbers and texts that a refactoring dropped are flagged, because they are often business rules.
 - Accept or reject each change, then download the cleaned project, a patch or a report.
   The original is never modified.
 

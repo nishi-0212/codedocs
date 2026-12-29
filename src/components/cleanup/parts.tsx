@@ -1,13 +1,22 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CATEGORY_LABELS, inlineDiff, type DiffRow, type Risk, type Severity } from "@/lib/cleanup";
+import { CATEGORY_LABELS, inlineDiff, type DiffRow, type Project, type Risk, type Severity } from "@/lib/cleanup";
 import type { Tone } from "@/lib/styles";
 import { Chip } from "../ui";
 import { Icon } from "../icons";
 
 const SEVERITY_TONE: Record<Severity, Tone> = { high: "rose", medium: "peach", low: "sky" };
 const RISK_TONE: Record<Risk, Tone> = { safe: "mint", low: "sky", medium: "peach", high: "rose" };
+
+/** How far the accepted changes are backed by tests. */
+export const VERDICTS: Record<Project["verification"]["level"], { title: string; tone: Tone }> = {
+  verified: { title: "Verified by tests", tone: "mint" },
+  unverified: { title: "Not verified by tests", tone: "peach" },
+  pending: { title: "Tests not run yet", tone: "sky" },
+  stale: { title: "Test results are out of date", tone: "peach" },
+  failed: { title: "Some tests now fail", tone: "rose" },
+};
 
 export const SeverityChip = ({ value }: { value: Severity }) => (
   <Chip tone={SEVERITY_TONE[value]} dot>

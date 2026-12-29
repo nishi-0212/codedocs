@@ -15,9 +15,10 @@ import ProjectTab from "./ProjectTab";
 import OverviewTab from "./OverviewTab";
 import IssuesTab, { NO_FILTERS, type IssueFilters } from "./IssuesTab";
 import ReviewTab from "./ReviewTab";
+import CompareTab from "./CompareTab";
 import VerifyTab from "./VerifyTab";
 
-type Tab = "project" | "overview" | "issues" | "review" | "verify";
+type Tab = "project" | "overview" | "issues" | "review" | "compare" | "verify";
 
 const POLL_MS = 2000;
 
@@ -209,6 +210,7 @@ export default function ProjectView({ id }: { id: string }) {
             { value: "overview", label: "Overview" },
             { value: "issues", label: `Issues ${project.issues.length}` },
             { value: "review", label: pending ? `Review ${pending}` : "Review" },
+            { value: "compare", label: "Compare" },
             { value: "verify", label: "Download" },
           ]}
         />
@@ -239,6 +241,7 @@ export default function ProjectView({ id }: { id: string }) {
             />
           )}
           {tab === "review" && <ReviewTab {...tabProps} file={reviewFile} setFile={setReviewFile} />}
+          {tab === "compare" && <CompareTab {...tabProps} onReview={() => open("review")} onTests={() => open("verify")} />}
           {tab === "verify" && <VerifyTab {...tabProps} />}
         </div>
       </div>

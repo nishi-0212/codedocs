@@ -187,6 +187,35 @@ export interface Project {
   verification: { level: "verified" | "unverified" | "pending" | "stale" | "failed"; message: string };
 }
 
+export interface FunctionNumbers {
+  complexity: number;
+  nesting: number;
+  lines: number;
+}
+
+interface ChangedIssue {
+  file: string;
+  line: number;
+  category: string;
+  severity: Severity;
+  title: string;
+}
+
+/** Measurements of the original project and of the project with changes applied. */
+export interface Comparison {
+  /** `all` also applies the changes that are still undecided. */
+  mode: "accepted" | "all";
+  metrics: { key: string; label: string; before: number; after: number; verdict: "better" | "worse" | "same" | "neutral" }[];
+  categories: { category: string; before: number; after: number }[];
+  fixed: ChangedIssue[];
+  fixed_total: number;
+  new: ChangedIssue[];
+  new_total: number;
+  functions: { file: string; name: string; status: "changed" | "added" | "removed"; before: FunctionNumbers | null; after: FunctionNumbers | null }[];
+  checks: { id: string; title: string; file: string; line: number; risk: Risk; may_break: boolean; passed: number; total: number; failed: string[] }[];
+  rules: { title: string; description: string; file: string; line: number; rewritten: boolean }[];
+}
+
 export const CATEGORY_LABELS: Record<string, string> = {
   duplicate_code: "Duplicate code",
   repeated_logic: "Repeated logic",

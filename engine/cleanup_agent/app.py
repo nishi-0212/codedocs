@@ -23,7 +23,7 @@ from .quick import QuickCleanError, quick_clean
 from .refactor.ai_refactor import make_refactorer
 from .security import CLIENT_HEADER, TICKET_HEADER, TOKEN_HEADER, RateLimiter, token_matches, verify_ticket
 from .sessions import (
-    ReviewError, Session, SessionStore, build_output_zip, bulk_status, cleaned_sources, combined_patch, dashboard,
+    ReviewError, Session, SessionStore, build_output_zip, bulk_status, cleaned_sources, combined_patch, comparison, dashboard,
     file_diff, issues_sorted, report_markdown, run_analysis, set_status, start_ai_job, start_test_job,
     start_understand_job, verification_status,
 )
@@ -302,6 +302,12 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
         s = get_session(sid)
         statuses = ("accepted",) if mode == "accepted" else ("accepted", "pending")
         return {"path": path, "diff": file_diff(s, path, statuses)}
+
+    @app.get("/api/sessions/{sid}/comparison")
+    def compare(sid: str, mode: str = "accepted"):
+        if mode not in ("accepted", "all"):
+            raise HTTPException(400, "mode must be accepted or all")
+        return comparison(get_session(sid), cfg, mode)
 
     @app.post("/api/sessions/{sid}/tests/run")
     def run_tests(sid: str):

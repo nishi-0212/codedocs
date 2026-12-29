@@ -19,6 +19,7 @@ from .patching import apply_replacements, ranges_overlap, side_by_side
 from .refactor.ai_refactor import AIError
 from .refactor.rule_fixes import build_rule_fix
 from .refactor.validate import validate_change
+from .refactor.values import check_values
 from .textutil import to_lf
 
 MAX_SNIPPET_LINES = 800
@@ -116,6 +117,8 @@ def quick_clean(code: str, filename: str, cfg: Settings, refactorer=None) -> dic
 
     changed = cleaned != code
     validation = _safe_validate(name, lang, code, cleaned) if changed else {"checks": [], "warnings": [], "risk": "safe"}
+    if changed and mode == "ai":
+        check_values(validation, lang, code, cleaned)
     risk = _max_risk(validation["risk"], ai_risk) if changed else "safe"
     if changed and mode == "rules" and fixed_ids and lang in ("python", "javascript", "typescript"):
         risk = _max_risk(risk, "low")

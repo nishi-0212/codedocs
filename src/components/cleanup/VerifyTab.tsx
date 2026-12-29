@@ -1,19 +1,10 @@
 "use client";
 
-import { engine, type Project, type TestRun } from "@/lib/cleanup";
-import type { Tone } from "@/lib/styles";
+import { engine, type TestRun } from "@/lib/cleanup";
 import { useCleanup } from "../cleanup-context";
 import { Icon } from "../icons";
-import { Bullets, Card, Notice } from "./parts";
+import { Bullets, Card, Notice, VERDICTS } from "./parts";
 import type { TabProps } from "./ProjectView";
-
-const VERDICTS: Record<Project["verification"]["level"], { title: string; tone: Tone }> = {
-  verified: { title: "Verified by tests", tone: "mint" },
-  unverified: { title: "Not verified by tests", tone: "peach" },
-  pending: { title: "Tests not run yet", tone: "sky" },
-  stale: { title: "Test results are out of date", tone: "peach" },
-  failed: { title: "Some tests now fail", tone: "rose" },
-};
 
 const summary = (r: TestRun) =>
   r.timed_out ? "timed out" : `${r.counts.passed} passed, ${r.counts.failed} failed, ${r.counts.error} errors, ${r.counts.skipped} skipped`;

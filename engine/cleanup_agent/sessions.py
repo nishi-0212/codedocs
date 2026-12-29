@@ -21,6 +21,7 @@ from pathlib import Path
 
 from .analysis import analyze_project
 from .analysis.structure import build_structure
+from .comparison import compare_project, comparison_markdown
 from .config import Settings
 from .ingest import IngestResult, encode_source, language_for, read_source
 from .models import CATEGORIES, RISK_ORDER, FunctionInfo, Issue, stable_id
@@ -28,6 +29,7 @@ from .patching import apply_replacements, ranges_overlap, side_by_side, unified_
 from .refactor.ai_refactor import AIError, Refactorer, make_refactorer, pick_targets
 from .refactor.rule_fixes import build_rule_fix
 from .refactor.validate import validate_change
+from .refactor.values import check_values
 from .testing import compare, detect_tests, prepare_workdir, run_suite
 from .textutil import line_slice, split_lines, to_lf
 from .understanding import refactor_context, understand_project, understanding_markdown
@@ -71,6 +73,7 @@ class Session:
         self.understanding: dict | None = None  # AI explanation, see understanding.py
         self.understand_job: dict = {"status": "idle"}
         self.understand_lock = threading.Lock()  # one explanation at a time; others wait and reuse it
+        self.comparisons: dict[str, tuple] = {}  # mode -> (what it was computed for, result); not saved
         self.notes: list[str] = []
 
     # ---------------------------------------------------------------- persistence
@@ -318,6 +321,7 @@ def _ai_worker(session: Session, cfg: Settings, targets, refactorer: Refactorer)
                     "detail": proposal.summary or "No safe improvement found."}
         new_text = apply_replacements(src.text, [(fn.start_line, fn.end_line, new_block)])
         validation = validate_change(fn.file, lang, src.text, new_text, fn.qualname)
+        check_values(validation, lang, original_block, new_block)
         ai_risk = AI_RISK_MAP.get(proposal.behavior_change_risk, "medium")
         risk = max(ai_risk, validation["risk"], key=lambda r: RISK_ORDER[r])
         risk_notes = list(proposal.risk_notes) + validation["warnings"]
@@ -410,24 +414,54 @@ def bulk_status(session: Session, status: str, file: str | None, max_risk: str, 
     return {"changed": changed, "skipped_conflicts": skipped}
 
 
-def modified_files(session: Session, statuses=("accepted",)) -> dict[str, str]:
-    """path -> new text, for files with at least one suggestion in `statuses`."""
+def _chosen_suggestions(session: Session, statuses) -> dict[str, list[dict]]:
+    """path -> suggestions to apply. Overlaps are only possible for 'pending' previews: keep lower risk first."""
     per_file: dict[str, list[dict]] = {}
     for s in session.suggestions.values():
         if s["status"] in statuses:
             per_file.setdefault(s["file"], []).append(s)
     out = {}
     for path, sugs in per_file.items():
-        src = session.source_text(path)
-        if src is None:
-            continue
-        # drop overlaps (only possible for 'pending' previews): keep lower risk first
         chosen = []
         for s in sorted(sugs, key=lambda s: (RISK_ORDER[s["risk"]], s["start_line"])):
             if not any(ranges_overlap((c["start_line"], c["end_line"]), (s["start_line"], s["end_line"])) for c in chosen):
                 chosen.append(s)
+        out[path] = chosen
+    return out
+
+
+def modified_files(session: Session, statuses=("accepted",)) -> dict[str, str]:
+    """path -> new text, for files with at least one suggestion in `statuses`."""
+    out = {}
+    for path, chosen in _chosen_suggestions(session, statuses).items():
+        src = session.source_text(path)
+        if src is None:
+            continue
         out[path] = apply_replacements(src.text, [(s["start_line"], s["end_line"], s["proposed"]) for s in chosen])
     return out
+
+
+def comparison(session: Session, cfg: Settings, mode: str = "accepted") -> dict:
+    """Before/after measurements for the accepted changes, or for `all`: accepted and undecided ones."""
+    statuses = ("accepted",) if mode == "accepted" else ("accepted", "pending")
+    with session.lock:
+        chosen = [s for sugs in _chosen_suggestions(session, statuses).values() for s in sugs]
+        key = (sorted(s["id"] for s in chosen), (session.understanding or {}).get("created"))
+        cached = session.comparisons.get(mode)
+        if cached and cached[0] == key:
+            return cached[1]
+        modified = modified_files(session, statuses)
+        functions, issues = session.function_objs(), session.issue_objs()
+        rules = (session.understanding or {}).get("business_rules", [])
+    sources = {}
+    for f in session.files:
+        src = session.source_text(f["path"]) if f["status"] in ("analyzed", "parse_error") else None
+        if src:
+            sources[f["path"]] = (f["language"], src.text)
+    result = {"mode": mode, **compare_project(sources, modified, functions, issues, chosen, rules, cfg)}
+    with session.lock:
+        session.comparisons[mode] = (key, result)
+    return result
 
 
 def cleaned_sources(session: Session, max_chars: int) -> dict:
@@ -637,6 +671,7 @@ def report_markdown(session: Session, cfg: Settings) -> str:
         f"- Suggested improvements: {d['suggestions_total']} (accepted {d['suggestions_by_status']['accepted']}, rejected {d['suggestions_by_status']['rejected']}, pending {d['suggestions_by_status']['pending']})",
         f"- Files modified in the cleaned project: {d['files_modified']}", "",
         *understanding_markdown(session.structure, session.understanding),
+        *(comparison_markdown(comparison(session, cfg)) if d["files_modified"] else []),
         "## Verification", "", f"**{v['level'].upper()}** - {v['message']}", "",
         "## Accepted changes", "",
     ]
