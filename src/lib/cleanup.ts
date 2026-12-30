@@ -1,4 +1,5 @@
 // Types and browser-side client for the cleanup engine's API.
+import { goToLogin } from "./account.ts";
 
 export type Severity = "high" | "medium" | "low";
 export type Risk = "safe" | "low" | "medium" | "high";
@@ -124,7 +125,7 @@ export interface ProjectStructure {
 }
 
 /** AI explanation. Every business rule quotes a line that was found in the code. */
-export interface ProjectUnderstanding {
+interface ProjectUnderstanding {
   purpose: string;
   summary: string;
   architecture_style: string;
@@ -258,7 +259,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   parse_error: "Could not parse",
 };
 
-export const PROVIDER_NAMES: Record<string, string> = { groq: "Groq", anthropic: "Claude" };
+export const PROVIDER_NAMES: Record<string, string> = { together: "Together", groq: "Groq", anthropic: "Claude" };
 
 /** Languages the engine can clean, by the app's language id. */
 export const CLEANUP_LANGS: Record<string, { label: string; ext: string }> = {
@@ -303,6 +304,7 @@ export async function engine<T>(path: string, init: { method?: string; body?: un
     throw new EngineError(UNREACHABLE, res.status);
   }
   if (!res.ok) {
+    if ((data as { login?: boolean } | null)?.login) goToLogin();
     const detail = (data as { detail?: unknown } | null)?.detail;
     throw new EngineError(typeof detail === "string" ? detail : `Request failed (${res.status})`, res.status);
   }
@@ -316,12 +318,13 @@ export interface UploadItem {
 
 /** Uploads straight to the engine (with progress) using a short-lived ticket. Resolves to the project id. */
 export async function uploadProject(items: UploadItem[], onProgress: (fraction: number) => void): Promise<string> {
-  let grant: { url?: string; ticket?: string | null; detail?: string };
+  let grant: { url?: string; ticket?: string | null; detail?: string; login?: boolean };
   try {
     grant = await (await fetch("/api/upload-ticket", { method: "POST" })).json();
   } catch {
     throw new EngineError(OFFLINE, 0);
   }
+  if (grant.login) goToLogin();
   const { url, ticket } = grant;
   if (!url) throw new EngineError(grant.detail ?? "Uploads are not available right now.", 503);
 

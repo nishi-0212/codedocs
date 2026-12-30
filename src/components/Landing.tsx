@@ -236,7 +236,7 @@ export default function Landing() {
             <div className="card relative overflow-hidden px-6 py-14 text-center">
               <div className="absolute inset-0 -z-10 opacity-50" style={{ background: "linear-gradient(120deg, var(--glow-a), transparent 50%, var(--glow-b))" }} />
               <h2 className="text-[28px] font-semibold tracking-[-0.03em]">Hand over code you&apos;re proud of</h2>
-              <p className="mx-auto mt-2 max-w-[420px] text-[14.5px] text-muted">Start with one paste. No account needed.</p>
+              <p className="mx-auto mt-2 max-w-[420px] text-[14.5px] text-muted">Start with one paste. All you need is an email address.</p>
               <Link href="/workspace" className="btn btn-primary mt-6 !h-10 !px-5 !text-[14px]">
                 Open the workspace <Icon.Arrow className="h-4 w-4" />
               </Link>

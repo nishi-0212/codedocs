@@ -268,8 +268,9 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
             result = quick_clean(body.code, body.filename, cfg, refactorer)
         except QuickCleanError as exc:
             raise HTTPException(exc.status, str(exc)) from exc
-        result["ai_provider"] = cfg.ai_provider
-        result["ai_model"] = cfg.active_model
+        used = getattr(refactorer, "used", None)  # differs from the configured provider when the backup answered
+        result["ai_provider"] = used.provider if used else cfg.ai_provider
+        result["ai_model"] = used.model if used else cfg.active_model
         return result
 
     def text_client(request: Request):
@@ -291,7 +292,7 @@ def create_app(cfg: Settings = settings, refactorer_factory=None) -> FastAPI:
         s = get_session(sid)
         enforce(ai_limiter, request)
         if not cfg.ai_available:
-            raise HTTPException(400, "AI refactoring is not configured: set GROQ_API_KEY (free) or ANTHROPIC_API_KEY on the server. "
+            raise HTTPException(400, "AI refactoring is not configured: set TOGETHER_API_KEY, GROQ_API_KEY or ANTHROPIC_API_KEY on the server. "
                                      "Rule-based suggestions are still available.")
         refactorer = refactorer_factory(cfg) if refactorer_factory else make_refactorer(cfg)
         limit = max(1, min(body.limit or cfg.ai_max_functions, 50))

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { styleMeta } from "@/lib/styles";
-import { MODELS } from "@/lib/models";
+import { modelLabel as labelFor } from "@/lib/models";
 import { languageLabel } from "@/lib/languages";
 import { slugify, timeAgo, wordCount } from "@/lib/utils";
 import { useApp } from "./app-context";
@@ -123,7 +123,7 @@ export default function DocPageView() {
   }
 
   const meta = styleMeta(item.style);
-  const modelLabel = MODELS.find((m) => m.id === item.model)?.label ?? item.model;
+  const modelLabel = labelFor(item.model);
   const words = wordCount(item.output);
 
   return (

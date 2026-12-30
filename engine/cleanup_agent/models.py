@@ -19,7 +19,6 @@ CATEGORIES = {
     "parse_error": "Could not parse",
 }
 
-SEVERITY_ORDER = {"high": 3, "medium": 2, "low": 1}
 RISK_ORDER = {"safe": 0, "low": 1, "medium": 2, "high": 3}
 
 

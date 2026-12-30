@@ -67,9 +67,10 @@ class Settings:
     max_params: int
     duplicate_min_lines: int
     # AI
-    ai_provider_pref: str  # auto | groq | anthropic
+    ai_provider_pref: str  # auto | together | groq | anthropic
     ai_model: str  # Claude model
     groq_model: str
+    together_model: str
     ai_effort: str
     ai_max_functions: int
     ai_concurrency: int
@@ -87,14 +88,19 @@ class Settings:
 
     @property
     def ai_provider(self) -> str | None:
-        """Which AI backend to use: "groq", "anthropic", or None if no key is configured."""
+        """Which AI backend to use: "together", "groq", "anthropic", or None if no key is configured."""
+        has_together = bool(os.environ.get("TOGETHER_API_KEY"))
         has_groq = bool(os.environ.get("GROQ_API_KEY"))
         has_claude = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
         pref = self.ai_provider_pref.lower()
+        if pref == "together":
+            return "together" if has_together else None
         if pref == "groq":
             return "groq" if has_groq else None
         if pref == "anthropic":
             return "anthropic" if has_claude else None
+        if has_together:
+            return "together"
         if has_groq:
             return "groq"
         return "anthropic" if has_claude else None
@@ -105,7 +111,7 @@ class Settings:
 
     @property
     def active_model(self) -> str | None:
-        return {"groq": self.groq_model, "anthropic": self.ai_model}.get(self.ai_provider or "")
+        return {"together": self.together_model, "groq": self.groq_model, "anthropic": self.ai_model}.get(self.ai_provider or "")
 
 
 def load_settings() -> Settings:
@@ -128,6 +134,7 @@ def load_settings() -> Settings:
         ai_provider_pref=os.environ.get("CLEANUP_AI_PROVIDER", "auto"),
         ai_model=os.environ.get("CLEANUP_AI_MODEL", "claude-opus-5-5"),
         groq_model=os.environ.get("CLEANUP_GROQ_MODEL", "openai/gpt-oss-120b"),
+        together_model=os.environ.get("CLEANUP_TOGETHER_MODEL", "zai-org/GLM-5.3"),
         ai_effort=os.environ.get("CLEANUP_AI_EFFORT", "high"),
         ai_max_functions=_env_int("CLEANUP_AI_MAX_FUNCTIONS", 12),
         ai_concurrency=_env_int("CLEANUP_AI_CONCURRENCY", 4),

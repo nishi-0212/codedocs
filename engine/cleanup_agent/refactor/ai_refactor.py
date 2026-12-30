@@ -6,6 +6,7 @@ exactly the function's line range; the result is then validated statically
 """
 from __future__ import annotations
 
+import os
 from typing import Literal, TypeVar
 
 import anthropic
@@ -160,7 +161,7 @@ Return the refactored replacement for lines {fn.start_line}-{fn.end_line}."""
 
 
 class Refactorer:
-    """Claude-backed refactorer (used when ANTHROPIC_API_KEY is set and Groq is not preferred)."""
+    """Claude-backed refactorer (used when only ANTHROPIC_API_KEY is set, or Claude is preferred)."""
 
     def __init__(self, cfg: Settings, client: anthropic.Anthropic | None = None) -> None:
         self.cfg = cfg
@@ -222,11 +223,30 @@ class Refactorer:
 
 
 def make_refactorer(cfg: Settings):
-    """Return the refactorer for the configured provider (Groq preferred when its key is set)."""
+    """Return the refactorer for the configured provider. Together gets Groq as a backup if its key is set too."""
+    if cfg.ai_provider == "together":
+        from .groq_refactor import GroqRefactorer
+        from .together_refactor import FallbackRefactorer, TogetherRefactorer
+        client = TogetherRefactorer(cfg)
+        return FallbackRefactorer(client, GroqRefactorer(cfg)) if os.environ.get("GROQ_API_KEY") else client
     if cfg.ai_provider == "groq":
         from .groq_refactor import GroqRefactorer
         return GroqRefactorer(cfg)
     return Refactorer(cfg)
+
+
+def with_backup(client, run):
+    """run(client), and once more with the client's backup if the AI provider fails."""
+    try:
+        return run(client)
+    except AIError as exc:
+        backup = getattr(client, "backup", None)
+        if backup is None:
+            raise
+        try:
+            return run(backup)
+        except AIError as second:
+            raise AIError(f"{exc} The backup failed too: {second}") from second
 
 
 def pick_targets(functions: list[FunctionInfo], issues: list[Issue], limit: int,

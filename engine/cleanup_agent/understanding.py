@@ -11,6 +11,7 @@ import re
 from pydantic import BaseModel, Field
 
 from .analysis.structure import is_test_path
+from .refactor.ai_refactor import with_backup
 from .textutil import md_text, split_lines, to_lf
 
 MIN_EVIDENCE_CHARS = 8
@@ -205,6 +206,10 @@ def check_understanding(answer: ProjectUnderstanding, structure: dict, texts: di
 
 
 def understand_project(name: str, structure: dict, functions: list[dict], texts: dict[str, str], client) -> dict:
+    return with_backup(client, lambda c: _understand(name, structure, functions, texts, c))
+
+
+def _understand(name: str, structure: dict, functions: list[dict], texts: dict[str, str], client) -> dict:
     prompt, full, partial = build_understanding_prompt(name, structure, functions, texts, client.project_chars)
     answer = client.generate(SYSTEM_PROMPT, prompt, ProjectUnderstanding)
     result = check_understanding(answer, structure, texts)

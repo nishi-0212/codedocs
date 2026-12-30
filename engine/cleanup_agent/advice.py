@@ -13,6 +13,7 @@ from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, Field
 
+from .refactor.ai_refactor import with_backup
 from .textutil import md_text
 from .understanding import build_understanding_prompt
 
@@ -150,8 +151,11 @@ def check_advice(answer: ProjectAdvice, structure: dict, known: set[str], issue_
 
 def advise_project(name: str, structure: dict, functions: list[dict], texts: dict[str, str], understanding: dict | None,
                    insights: dict, issue_titles: list[str], client) -> dict:
-    prompt = build_advice_prompt(name, structure, functions, texts, understanding, insights, issue_titles, client.project_chars)
-    return check_advice(client.generate(SYSTEM_PROMPT, prompt, ProjectAdvice), structure, set(texts), issue_titles)
+    def ask(c) -> ProjectAdvice:
+        prompt = build_advice_prompt(name, structure, functions, texts, understanding, insights, issue_titles, c.project_chars)
+        return c.generate(SYSTEM_PROMPT, prompt, ProjectAdvice)
+
+    return check_advice(with_backup(client, ask), structure, set(texts), issue_titles)
 
 
 # ---------------------------------------------------------------- report

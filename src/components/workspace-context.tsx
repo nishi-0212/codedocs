@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { goToLogin } from "@/lib/account";
 import { DEFAULT_MODEL, isModel } from "@/lib/models";
 import { isDocStyle, type DocStyle } from "@/lib/styles";
 import { detectLanguage, languageFromFilename, languageLabel } from "@/lib/languages";
@@ -203,6 +204,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         try {
           const j = await res.json();
           if (j?.error) msg = j.error;
+          if (j?.login) goToLogin();
         } catch {
           /* non-JSON error body */
         }

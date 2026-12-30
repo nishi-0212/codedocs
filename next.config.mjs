@@ -3,6 +3,7 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   turbopack: { root: import.meta.dirname },
+  serverExternalPackages: ["@electric-sql/pglite"], // used only by `npm run dev`
   experimental: {
     // Self-hosted only: cleaning a snippet with AI can take longer than the default 30 s.
     proxyTimeout: 120_000,

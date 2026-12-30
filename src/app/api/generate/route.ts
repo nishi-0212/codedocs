@@ -1,6 +1,7 @@
-import { clientIp } from "../../../lib/engine";
+import { cookies } from "next/headers";
+import { authSecret, readSession, SESSION_COOKIE } from "../../../lib/auth/session";
 import { splitIntoChunks } from "../../../lib/chunk";
-import { GroqError, streamCompletion } from "../../../lib/groq";
+import { configuredProviders, LlmError, streamCompletion } from "../../../lib/llm";
 import { isModel, DEFAULT_MODEL } from "../../../lib/models";
 import { buildSystemPrompt, buildUserPrompt } from "../../../lib/prompts";
 import { ERROR_MARKER, listFiles } from "../../../lib/protocol";
@@ -9,7 +10,7 @@ import { isDocStyle } from "../../../lib/styles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const envInt = (name: string, fallback: number) => {
   const n = Number(process.env[name]);
@@ -24,8 +25,10 @@ function json(body: unknown, status: number, headers: Record<string, string> = {
 }
 
 export async function POST(req: Request) {
-  // ---- rate limit
-  const rl = rateLimit(clientIp(req.headers), envInt("RATE_LIMIT_PER_MIN", 12));
+  // ---- login + rate limit
+  const session = readSession(authSecret(), (await cookies()).get(SESSION_COOKIE)?.value);
+  if (!session) return json({ error: "Log in to continue.", login: true }, 401);
+  const rl = rateLimit(session.userId, envInt("RATE_LIMIT_PER_MIN", 12));
   if (!rl.ok) {
     return json({ error: `Too many requests. Try again in ${rl.retryAfter}s.` }, 429, {
       "retry-after": String(rl.retryAfter),
@@ -56,12 +59,12 @@ export async function POST(req: Request) {
   const language =
     typeof body.language === "string" && /^[\w+#.\- ]{1,40}$/.test(body.language) ? body.language : "auto";
 
-  if (!process.env.GROQ_API_KEY) {
-    return json({ error: "The server is missing GROQ_API_KEY. Add it to the server's environment and restart." }, 500);
+  if (!configuredProviders().length) {
+    return json({ error: "The server is missing TOGETHER_API_KEY. Add it to the server's environment and restart." }, 500);
   }
 
   // ---- plan
-  // Defaults fit Groq's free tier (8K tokens/minute). Raise via env on a paid plan.
+  // Small enough for the backup too: Groq's free tier allows 8K tokens per minute.
   const chunkBase = envInt("CHUNK_CHARS", 10_000);
   const chunkChars = style === "docstrings" ? Math.min(chunkBase, 7_000) : chunkBase;
   const maxTokens = envInt("MAX_OUTPUT_TOKENS", 4000);
@@ -99,7 +102,7 @@ export async function POST(req: Request) {
       } catch (e) {
         if (!req.signal.aborted) {
           const msg =
-            e instanceof GroqError ? e.message : "Something went wrong while generating the documentation.";
+            e instanceof LlmError ? e.message : "Something went wrong while generating the documentation.";
           send(ERROR_MARKER + msg);
         }
       } finally {

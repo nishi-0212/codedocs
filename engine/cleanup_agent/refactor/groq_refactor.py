@@ -20,7 +20,6 @@ from ..models import FunctionInfo, Issue
 from .ai_refactor import (AIError, ModelT, RefactorProposal, SNIPPET_SYSTEM_PROMPT, SYSTEM_PROMPT, build_prompt,
                           build_snippet_prompt)
 
-GROQ_URL = os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/") + "/chat/completions"
 FULL_FILE_LINE_LIMIT = 300
 CONTEXT_LINES = 40
 MAX_RETRIES = 4
@@ -68,12 +67,27 @@ Respond with a single JSON object only (no markdown fences), with exactly these 
 STRICT_SCHEMA_PREFIXES = ("openai/gpt-oss",)
 
 
+class UnreadableAnswer(AIError):
+    """The provider answered, but not with what was asked for."""
+
+
 class GroqRefactorer:
+    """Also the base for other OpenAI-compatible providers, see together_refactor.py."""
+
+    provider = "groq"
+    label = "Groq"
+    key_env = "GROQ_API_KEY"
+    model_env = "CLEANUP_GROQ_MODEL"
+    url = os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/") + "/chat/completions"
+
     def __init__(self, cfg: Settings, client: httpx.Client | None = None, api_key: str | None = None) -> None:
         self.cfg = cfg
-        self.model = cfg.groq_model
-        self.api_key = api_key or os.environ.get("GROQ_API_KEY", "")
+        self.api_key = api_key or os.environ.get(self.key_env, "")
         self.client = client or httpx.Client(timeout=httpx.Timeout(180.0, connect=15.0))
+        self._setup(cfg)
+
+    def _setup(self, cfg: Settings) -> None:
+        self.model = cfg.groq_model
         self.max_concurrency = 1  # free-tier token-per-minute limits
         self.project_chars = 14_000  # a free key allows few tokens per minute, prompt and answer together
         self.use_schema = self.model.startswith(STRICT_SCHEMA_PREFIXES)
@@ -108,9 +122,9 @@ class GroqRefactorer:
         for attempt in range(MAX_RETRIES + 1):
             try:
                 extra = {} if deadline is None else {"timeout": max(5.0, deadline - time.monotonic())}
-                r = self.client.post(GROQ_URL, headers=headers, json=body, **extra)
+                r = self.client.post(self.url, headers=headers, json=body, **extra)
             except httpx.HTTPError as exc:
-                raise AIError("Could not reach the Groq API (network error).") from exc
+                raise AIError(f"Could not reach the {self.label} API (network error).") from exc
             if r.status_code == 429 and attempt < MAX_RETRIES:
                 wait = _retry_wait(r, attempt)
                 if _advised_wait(r) <= MAX_RETRY_WAIT and can_wait(wait):  # a longer wait means a daily limit
@@ -118,6 +132,9 @@ class GroqRefactorer:
                     continue
             if r.status_code == 400 and attempt < 2 and _error_code(r) == "json_validate_failed":
                 continue  # the model produced broken JSON; a second try usually works
+            if r.status_code == 400 and "reasoning_effort" in body and "reasoning" in _error_message(r):
+                body = {k: v for k, v in body.items() if k != "reasoning_effort"}  # not every model has this setting
+                continue
             if r.status_code >= 500 and attempt < MAX_RETRIES and can_wait(2 ** attempt):
                 time.sleep(2 ** attempt)
                 continue
@@ -126,17 +143,19 @@ class GroqRefactorer:
             return r.json()
         detail = _error_message(r)
         if r.status_code == 401:
-            raise AIError("Groq authentication failed - check GROQ_API_KEY.")
+            raise AIError(f"{self.label} authentication failed - check {self.key_env}.")
+        if r.status_code == 402:
+            raise AIError(f"The {self.label} account has no credit left.")
         if r.status_code == 404 or "decommissioned" in detail or "does not exist" in detail:
-            raise AIError(f"Groq model '{self.model}' is not available. Set CLEANUP_GROQ_MODEL to a current model. ({detail})")
+            raise AIError(f"{self.label} model '{self.model}' is not available. Set {self.model_env} to a current model. ({detail})")
         if r.status_code == 429 and _advised_wait(r) > MAX_RETRY_WAIT:
             minutes = math.ceil(_advised_wait(r) / 60)
-            raise AIError(f"The daily Groq limit is used up. Try again in about {minutes} minutes; finished work is kept.")
+            raise AIError(f"The daily {self.label} limit is used up. Try again in about {minutes} minutes; finished work is kept.")
         if r.status_code == 429:
-            raise AIError("Groq rate limit reached (free tier). Wait a minute and try again; finished work is kept.")
+            raise AIError(f"{self.label} rate limit reached. Wait a minute and try again; finished work is kept.")
         if r.status_code == 413:
-            raise AIError("This code is too large for the Groq request limit.")
-        raise AIError(f"Groq API error ({r.status_code}): {detail}")
+            raise AIError(f"This code is too large for the {self.label} request limit.")
+        raise AIError(f"{self.label} API error ({r.status_code}): {detail}")
 
     def propose(self, path: str, lang: str, text: str, fn: FunctionInfo, issues: list[Issue],
                 project_context: str = "") -> RefactorProposal:
@@ -145,18 +164,27 @@ class GroqRefactorer:
 
     def generate(self, system: str, prompt: str, output: type[ModelT]) -> ModelT:
         schema = strict_schema(output)
-        instructions = "\n\nRespond with a single JSON object only (no markdown fences) matching this JSON schema:\n" + json.dumps(schema)
-        body = self._body(prompt, system, "" if self.use_schema else instructions, schema, "answer")
+        body = self._body(prompt, system, "" if self.use_schema else self.schema_instructions(schema), schema, "answer")
         if "reasoning_effort" in body:
             body["reasoning_effort"] = "low"  # long reasoning uses up the answer's token budget
-        return parse_answer(self._content(body, GENERATE_BUDGET), output)
+        return self._parse(body, GENERATE_BUDGET, output)
 
-    def clean_snippet(self, path: str, lang: str, text: str, issues: list[Issue]) -> RefactorProposal:
-        return self._complete(self._body(build_snippet_prompt(path, lang, text, issues), SNIPPET_SYSTEM_PROMPT),
-                              INTERACTIVE_BUDGET)
+    @staticmethod
+    def schema_instructions(schema: dict) -> str:
+        return "\n\nRespond with a single JSON object only (no markdown fences) matching this JSON schema:\n" + json.dumps(schema)
+
+    def clean_snippet(self, path: str, lang: str, text: str, issues: list[Issue],
+                      budget: float | None = None) -> RefactorProposal:
+        body = self._body(build_snippet_prompt(path, lang, text, issues), SNIPPET_SYSTEM_PROMPT)
+        if self.provider == "together":
+            body["reasoning_effort"] = "low"  # someone is waiting for this answer
+        return self._complete(body, budget or INTERACTIVE_BUDGET)
 
     def _complete(self, body: dict, budget: float | None = None) -> RefactorProposal:
-        return parse_proposal(self._content(body, budget))
+        return self._parse(body, budget, RefactorProposal)
+
+    def _parse(self, body: dict, budget: float | None, output: type[ModelT]) -> ModelT:
+        return parse_answer(self._content(body, budget), output)
 
     def _content(self, body: dict, budget: float | None) -> str:
         data = self._post(body, budget)
@@ -164,7 +192,7 @@ class GroqRefactorer:
             choice = data["choices"][0]
             content = choice["message"].get("content") or ""
         except (KeyError, IndexError, TypeError) as exc:
-            raise AIError("Groq returned an unexpected response.") from exc
+            raise AIError(f"{self.label} returned an unexpected response.") from exc
         if choice.get("finish_reason") == "length":
             raise AIError("The answer was too long and got cut off.")
         return content
@@ -202,11 +230,14 @@ def parse_answer(content: str, output: type[ModelT]) -> ModelT:
         raw = raw.rsplit("```", 1)[0]
     start, end = raw.find("{"), raw.rfind("}")
     if start < 0 or end < start:
-        raise AIError("The model returned an unreadable answer.")
+        raise UnreadableAnswer("The model returned an unreadable answer.")
     try:
-        return output.model_validate(json.loads(raw[start:end + 1]))
+        answer = output.model_validate(json.loads(raw[start:end + 1]))
     except (json.JSONDecodeError, ValidationError) as exc:
-        raise AIError("The model returned an unreadable answer.") from exc
+        raise UnreadableAnswer("The model returned an unreadable answer.") from exc
+    if isinstance(answer, RefactorProposal) and not answer.no_change and answer.refactored_code.strip() in ("", "...", "…"):
+        raise UnreadableAnswer("The model left out the code.")
+    return answer
 
 
 def _advised_wait(r: httpx.Response) -> float:

@@ -8,7 +8,9 @@ services:
     plan: free
     healthCheckPath: /api/health
     envVars:
-      - key: GROQ_API_KEY
+      - key: TOGETHER_API_KEY
+        sync: false
+      - key: GROQ_API_KEY           # backup when Together fails
         sync: false
       - key: CLEANUP_ENGINE_TOKEN   # any long random string; use the same value on Vercel
         sync: false
@@ -17,8 +19,8 @@ services:
       - key: CLEANUP_ALLOW_TEST_EXECUTION
         value: "0"                  # never run uploaded code on a public server
       - key: CLEANUP_MAX_UPLOAD_MB
-        value: "25"
+        value: "100"
       - key: CLEANUP_MAX_UNCOMPRESSED_MB
-        value: "200"
+        value: "500"
       - key: CLEANUP_ANALYSIS_CONCURRENCY
         value: "1"

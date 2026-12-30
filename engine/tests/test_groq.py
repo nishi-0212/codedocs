@@ -103,6 +103,7 @@ def test_truncated_and_garbage(cfg):
 
 
 def test_provider_selection(cfg, monkeypatch):
+    monkeypatch.delenv("TOGETHER_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     monkeypatch.setenv("GROQ_API_KEY", "gsk_x")

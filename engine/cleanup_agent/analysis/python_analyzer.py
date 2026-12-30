@@ -166,8 +166,8 @@ def analyze_python(path: str, text: str, cfg: Settings) -> FileAnalysis:
                 title=f"Unused variable '{name}'",
                 message=f"'{name}' is assigned a value that is never read afterwards.",
                 suggestion=(
-                    f"Remove the assignment, or keep only the right-hand side if it has side effects. "
-                    f"If it is intentional, name it '_'."
+                    "Remove the assignment, or keep only the right-hand side if it has side effects. "
+                    "If it is intentional, name it '_'."
                 ),
                 symbol=name,
             ))

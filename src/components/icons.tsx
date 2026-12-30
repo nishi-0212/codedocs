@@ -112,11 +112,6 @@ export const Icon = {
       <path d="M8 5v3.5M8 10.75v.01" />
     </svg>
   ),
-  Command: (p: P) => (
-    <svg {...base(p)}>
-      <path d="M6 6V4a1.5 1.5 0 1 0-1.5 1.5H6m0 0h4m-4 0v4m4-4V4a1.5 1.5 0 1 1 1.5 1.5H10m0 0v4m0 0h1.5A1.5 1.5 0 1 1 10 11v-1.5m0 0H6m0 0H4.5A1.5 1.5 0 1 0 6 11V9.5" />
-    </svg>
-  ),
   Pencil: (p: P) => (
     <svg {...base(p)}>
       <path d="m9.9 3.6 2.5 2.5M3 13l.6-2.7a1 1 0 0 1 .27-.5l6.4-6.4a1.2 1.2 0 0 1 1.7 0l.8.8a1.2 1.2 0 0 1 0 1.7l-6.4 6.4a1 1 0 0 1-.5.27L3 13Z" />
@@ -135,11 +130,6 @@ export const Icon = {
       <path d="M8.8 2 3.5 9h4l-.8 5 5.3-7H8l.8-5Z" />
     </svg>
   ),
-  Home: (p: P) => (
-    <svg {...base(p)}>
-      <path d="M2.75 7.2 8 2.75l5.25 4.45M4 6.4v6.1a.75.75 0 0 0 .75.75h6.5a.75.75 0 0 0 .75-.75V6.4" />
-    </svg>
-  ),
   Arrow: (p: P) => (
     <svg {...base(p)}>
       <path d="M3.5 8h9M8.75 4.25 12.5 8l-3.75 3.75" />
@@ -156,21 +146,10 @@ export const Icon = {
       <path d="M6.25 3v10" />
     </svg>
   ),
-  Layers: (p: P) => (
-    <svg {...base(p)}>
-      <path d="m8 2.5 5.5 3-5.5 3-5.5-3 5.5-3ZM2.5 8.5 8 11.5l5.5-3M2.5 11 8 14l5.5-3" />
-    </svg>
-  ),
   Lock: (p: P) => (
     <svg {...base(p)}>
       <rect x="3.5" y="7" width="9" height="6.25" rx="1.75" />
       <path d="M5.5 7V5.25a2.5 2.5 0 0 1 5 0V7" />
-    </svg>
-  ),
-  Keyboard: (p: P) => (
-    <svg {...base(p)}>
-      <rect x="1.75" y="3.75" width="12.5" height="8.5" rx="2" />
-      <path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M11.75 6.5h.01M5 9.5h6" />
     </svg>
   ),
   Code: (p: P) => (
@@ -181,12 +160,6 @@ export const Icon = {
   Stream: (p: P) => (
     <svg {...base(p)}>
       <path d="M2.5 5h6M2.5 8h11M2.5 11h8" />
-    </svg>
-  ),
-  Clock: (p: P) => (
-    <svg {...base(p)}>
-      <circle cx="8" cy="8" r="5.75" />
-      <path d="M8 4.75V8l2.25 1.5" />
     </svg>
   ),
   Undo: (p: P) => (

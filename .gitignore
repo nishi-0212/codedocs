@@ -9,6 +9,9 @@ next-env.d.ts
 .DS_Store
 .vercel
 
+# local accounts database
+/.data/
+
 # engine
 __pycache__/
 *.pyc

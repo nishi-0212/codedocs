@@ -259,12 +259,6 @@ select option {
   opacity: 0.4;
   pointer-events: none;
 }
-.btn-lg {
-  height: 40px;
-  padding: 0 20px;
-  border-radius: 11px;
-  font-size: 14px;
-}
 .btn-sm {
   height: 26px;
   padding: 0 9px;

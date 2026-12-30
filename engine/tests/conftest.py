@@ -15,6 +15,13 @@ from cleanup_agent.config import load_settings  # noqa: E402
 SAMPLE = ROOT / "samples" / "messy_shop"
 
 
+@pytest.fixture(autouse=True)
+def no_real_keys(monkeypatch):
+    """Keys from a developer's .env must never be used by tests."""
+    for name in ("TOGETHER_API_KEY", "GROQ_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def cfg(tmp_path):
     return dataclasses.replace(load_settings(), data_dir=tmp_path / "data", allow_test_execution=False)

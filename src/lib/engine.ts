@@ -16,9 +16,9 @@ export function clientIp(headers: Headers): string {
   return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "local";
 }
 
-/** Stable pseudonymous id used for the engine's per-client rate limits. Raw IPs are not forwarded. */
-export function clientId(headers: Headers, secret: string): string {
-  return createHmac("sha256", secret || "local").update(clientIp(headers)).digest("hex").slice(0, 24);
+/** Stable pseudonymous id used for the engine's per-user rate limits. The engine never sees who it is. */
+export function clientId(userId: string, secret: string): string {
+  return createHmac("sha256", secret || "local").update(userId).digest("hex").slice(0, 24);
 }
 
 /** Must match sign_ticket() in engine/cleanup_agent/security.py. */

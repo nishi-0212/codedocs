@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { logOut, useAccountEmail } from "@/lib/account";
 import type { HistoryItem } from "@/lib/history";
 import { styleMeta } from "@/lib/styles";
 import { groupByDay } from "@/lib/utils";
@@ -215,6 +216,30 @@ function RecentList({ onNavigate }: { onNavigate: () => void }) {
   ));
 }
 
+function Account() {
+  const { notify, askConfirm } = useApp();
+  const email = useAccountEmail();
+  if (!email) return <span className="text-[11px] text-subtle">AI output. Review before use.</span>;
+  return (
+    <button
+      type="button"
+      className="group flex h-7 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-[12px] text-subtle transition-colors hover:bg-hover hover:text-fg"
+      title={`Logged in as ${email}`}
+      onClick={() =>
+        askConfirm({
+          title: "Log out?",
+          body: `You're logged in as ${email}. Your documents and recent cleanups stay in this browser. On a shared computer, clear them first with "Clear all".`,
+          confirmLabel: "Log out",
+          onConfirm: () => void logOut().catch((e: Error) => notify(e.message)),
+        })
+      }
+    >
+      <span className="truncate">{email}</span>
+      <span className="flex-none font-medium text-muted group-hover:text-fg">Log out</span>
+    </button>
+  );
+}
+
 export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname() ?? "";
   const { items, theme, toggleTheme, modKey, setPaletteOpen, toggleSidebar, setMobileNavOpen } = useApp();
@@ -315,7 +340,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* footer */}
       <div className="flex h-11 flex-none items-center justify-between border-t border-border px-3">
-        <span className="text-[11px] text-subtle">AI output. Review before use.</span>
+        <Account />
         <button type="button" onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme" className="icon-btn">
           <span key={theme} className="inline-grid animate-popIn">
             {theme === "dark" ? <Icon.Sun /> : <Icon.Moon />}

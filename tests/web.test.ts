@@ -14,11 +14,10 @@ test("upload tickets match the engine's signature format", () => {
   );
 });
 
-test("client ids are stable, differ per address and hide the address", () => {
-  const id = (ip: string) => clientId(new Headers({ "x-forwarded-for": `${ip}, 10.0.0.1` }), "secret");
-  assert.equal(id("1.2.3.4"), id("1.2.3.4"));
-  assert.notEqual(id("1.2.3.4"), id("1.2.3.5"));
-  assert.match(id("1.2.3.4"), /^[0-9a-f]{24}$/);
+test("client ids are stable, differ per user and hide the user", () => {
+  assert.equal(clientId("user-1", "secret"), clientId("user-1", "secret"));
+  assert.notEqual(clientId("user-1", "secret"), clientId("user-2", "secret"));
+  assert.match(clientId("user-1", "secret"), /^[0-9a-f]{24}$/);
 });
 
 test("the engine address is required outside development", () => {

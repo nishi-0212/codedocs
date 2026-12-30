@@ -34,10 +34,6 @@ def indent_of(line: str) -> str:
     return line[: len(line) - len(line.lstrip(" \t"))]
 
 
-def line_of_offset(text: str, offset: int) -> int:
-    return text.count("\n", 0, offset) + 1
-
-
 class LineIndex:
     """Fast offset -> line lookups."""
 
