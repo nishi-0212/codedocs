@@ -1,10 +1,19 @@
-# CodeDocs
+# 📄 CodeDocs: Clean Up and Document Code
 
-Clean up messy code, review every change, and turn the result into documentation.
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-black?logo=nextdotjs&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-f55036)
+[![Live](https://img.shields.io/badge/Live-Vercel-black?logo=vercel&logoColor=white)](https://codedocs-seven.vercel.app/)
 
-**Live:** https://codedocs-seven.vercel.app
+**CodeDocs** cleans up messy code, lets you review every change, and turns the result into documentation.
 
-## What it does
+👉 **[Try the Live App](https://codedocs-seven.vercel.app/)**
+
+---
+
+## ✨ What it does
 
 **Clean up** (Python, JavaScript, TypeScript, Java, PHP)
 - Paste code and get a cleaner version side by side, with the reasons for each change.
@@ -34,7 +43,9 @@ Clean up messy code, review every change, and turn the result into documentation
   with your accepted changes applied.
 - *Clean up* in the document workspace sends code the other way.
 
-## How it fits together
+---
+
+## 🧠 How it fits together
 
 ```text
 browser ──> web app (Next.js, Vercel) ──> Groq                documentation
@@ -54,7 +65,9 @@ the engine, because Vercel caps request bodies at about 4 MB; they carry a ticke
 | `engine/cleanup_agent` | Analysis, refactoring, validation, review sessions, API |
 | `engine/samples/messy_shop` | A deliberately messy project to try |
 
-## Run locally
+---
+
+## 🚀 Run locally
 
 Needs Node.js 20.9+ and Python 3.12+.
 
@@ -69,7 +82,9 @@ npm run dev                 # web app on :3000, engine on :8000
 
 Tests: `npm test` (Node 22.18+) and `cd engine && python -m pytest`.
 
-## Deploy
+---
+
+## ☁️ Deploy
 
 1. **Engine, on Render:** New > Blueprint > this repository. Enter `GROQ_API_KEY` and a long random
    `CLEANUP_ENGINE_TOKEN` (for example from `openssl rand -hex 32`). If your site is not
@@ -82,7 +97,9 @@ Until `ENGINE_URL` is set, documentation works and the cleanup page says it is n
 Any host that runs the `engine/Dockerfile` works. Run **one** instance: projects, jobs and rate limits live
 in that process and on its disk.
 
-## Configuration
+---
+
+## ⚙️ Configuration
 
 See [.env.example](.env.example) for the common settings. Further engine settings:
 
@@ -100,7 +117,9 @@ See [.env.example](.env.example) for the common settings. Further engine setting
 All settings, including analysis thresholds, are in `engine/cleanup_agent/config.py`. Documentation models are
 in `src/lib/models.ts`; Groq retires models regularly, so update both if one disappears.
 
-## Security and privacy
+---
+
+## 🔒 Security and privacy
 
 - API keys stay on the servers. With a token set, the engine refuses calls that don't come from the web app.
 - Uploaded archives are treated as hostile: path traversal, symlinks and zip bombs are rejected.
@@ -109,7 +128,38 @@ in `src/lib/models.ts`; Groq retires models regularly, so update both if one dis
   with the delete button. Documents stay in the browser.
 - Code you submit is sent to the AI provider. Don't submit secrets.
 
-## Limitations
+---
+
+## 🔧 Tech Stack
+
+### 🧩 Languages
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+
+### 🎨 Frontend
+![Next.js](https://img.shields.io/badge/Next.js-black?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white)
+![CodeMirror](https://img.shields.io/badge/CodeMirror-D30707?logo=codemirror&logoColor=white)
+
+### 🧠 AI & LLMs
+![Groq](https://img.shields.io/badge/Groq-f55036)
+
+### 🧰 Tools & Deployment
+![Vercel](https://img.shields.io/badge/Vercel-black?logo=vercel&logoColor=white)
+
+| Layer | Tools |
+| --- | --- |
+| Framework | Next.js 16 (app router), React 19, TypeScript |
+| Styling | Tailwind CSS, CSS variables for theming |
+| Editor and rendering | CodeMirror, react-markdown, remark-gfm, rehype-highlight |
+| LLM | Groq API, GPT-OSS 120B / 20B; Claude optional for refactoring |
+| Cleanup engine | Python, FastAPI |
+| Hosting | Vercel (web app), Render (engine) |
+
+---
+
+## ⚠️ Limitations
 
 - There are no accounts, so anyone who can open the site uses your AI quota, within the rate limits.
 - Render's free plan sleeps when idle, so the first cleanup can take about a minute. Its disk is temporary:
@@ -117,3 +167,12 @@ in `src/lib/models.ts`; Groq retires models regularly, so update both if one dis
 - Groq's free tier allows few tokens per minute, so AI refactoring of a project can take several minutes.
 - A document covers up to 100,000 characters. Larger projects are documented in part, and the app says so.
 - AI output can be wrong. Review it.
+
+---
+
+## 🗺️ Roadmap
+
+- Redis-backed rate limiting
+- Export documents to `.docx` and PDF
+- Import a whole repo by URL
+- Accounts and a synced Library
