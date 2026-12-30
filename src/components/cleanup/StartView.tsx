@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CLEANUP_LANGS, recentProjects, uploadProject, type RecentProject, type UploadItem } from "@/lib/cleanup";
+import { CLEANUP_LANGS, uploadProject, type UploadItem } from "@/lib/cleanup";
 import { timeAgo } from "@/lib/utils";
 import { useApp } from "../app-context";
 import { useCleanup } from "../cleanup-context";
@@ -40,14 +40,12 @@ export default function StartView() {
   const [progress, setProgress] = useState<string | null>(null);
   const [waking, setWaking] = useState(false);
   const [drag, setDrag] = useState(false);
-  const [recent, setRecent] = useState<RecentProject[]>([]);
   const zipRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
-  const { loadConfig, setError, config } = c;
+  const { loadConfig, setError, config, projects: recent } = c;
 
   useEffect(() => {
-    setRecent(recentProjects());
     let live = true;
     const slow = setTimeout(() => setWaking(true), 2500);
     loadConfig()

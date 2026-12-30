@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { HistoryItem } from "@/lib/history";
 import { styleMeta } from "@/lib/styles";
 import { groupByDay } from "@/lib/utils";
 import { useApp } from "./app-context";
+import { useCleanup } from "./cleanup-context";
 import { useWorkspace } from "./workspace-context";
 import { InlineEdit, Kbd } from "./ui";
 import { Icon } from "./icons";
@@ -112,14 +113,113 @@ function RecentItem({ item, active, onNavigate }: { item: HistoryItem; active: b
   );
 }
 
+/** A cleaned-up project or snippet. It has an icon where a document has a dot. */
+function CleanupItem({
+  title, hint, icon, href, active, onOpen, onDelete,
+}: {
+  title: string;
+  hint: string;
+  icon: ReactNode;
+  href: string;
+  active: boolean;
+  onOpen: (e: MouseEvent) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div
+      className={`tone-lavender group relative flex h-8 items-center rounded-lg transition-colors ${
+        active ? "bg-active text-fg shadow-[inset_2px_0_0_var(--t)]" : "text-muted hover:bg-hover hover:text-fg"
+      }`}
+    >
+      <Link href={href} onClick={onOpen} title={`${title} — ${hint}`} className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5">
+        <span className="flex-none text-lavender">{icon}</span>
+        <span className="truncate text-[13px]">{title}</span>
+      </Link>
+      <div
+        className="absolute inset-y-0 right-0 hidden items-center rounded-r-lg pl-6 pr-1 group-hover:flex group-focus-within:flex"
+        style={{ background: `linear-gradient(90deg, transparent, ${active ? "var(--active)" : "var(--hover)"} 40%)` }}
+      >
+        <button type="button" className="icon-btn !h-6 !w-6 hover:!text-danger" aria-label={`Delete ${title}`} title="Delete" onClick={onDelete}>
+          <Icon.Trash className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RecentList({ onNavigate }: { onNavigate: () => void }) {
+  const pathname = usePathname() ?? "";
+  const openProject = useSearchParams().get("p");
+  const { items } = useApp();
+  const { projects, snippets, snippetId, openSnippet, deleteSnippet, deleteProject } = useCleanup();
+  const onCleanup = pathname === "/cleanup";
+
+  const groups = useMemo(
+    () =>
+      groupByDay(
+        [
+          ...items.slice(0, RECENT_LIMIT).map((doc) => ({ kind: "doc" as const, id: doc.id, createdAt: doc.createdAt, doc })),
+          ...projects.map((project) => ({ kind: "project" as const, id: project.id, createdAt: project.openedAt, project })),
+          ...snippets.map((snippet) => ({ kind: "snippet" as const, id: snippet.id, createdAt: snippet.createdAt, snippet })),
+        ].sort((a, b) => b.createdAt - a.createdAt),
+      ),
+    [items, projects, snippets],
+  );
+
+  if (groups.length === 0) {
+    return (
+      <div className="px-3 py-8 text-center text-[12.5px] leading-relaxed text-subtle">
+        Nothing here yet.
+        <br />
+        Your documents and cleanups will show up here.
+      </div>
+    );
+  }
+  return groups.map((g) => (
+    <div key={g.label} className="mb-2">
+      <div className="px-2 pb-1 pt-2 text-[11px] text-subtle">{g.label}</div>
+      <div className="stagger flex flex-col gap-px">
+        {g.items.map((it, i) => (
+          <div key={it.id} style={{ "--i": Math.min(i, 8) } as CSSProperties}>
+            {it.kind === "doc" ? (
+              <RecentItem item={it.doc} active={pathname === `/doc/${it.id}`} onNavigate={onNavigate} />
+            ) : it.kind === "project" ? (
+              <CleanupItem
+                title={it.project.name}
+                hint="cleaned-up project, kept for about a day"
+                icon={<Icon.Library className="h-3.5 w-3.5" />}
+                href={`/cleanup?p=${it.id}`}
+                active={onCleanup && openProject === it.id}
+                onOpen={onNavigate}
+                onDelete={() => deleteProject(it.id)}
+              />
+            ) : (
+              <CleanupItem
+                title={it.snippet.title}
+                hint="cleaned-up code"
+                icon={<Icon.Sparkle className="h-3.5 w-3.5" />}
+                href="/cleanup"
+                active={onCleanup && !openProject && snippetId === it.id}
+                onOpen={(e) => {
+                  e.preventDefault(); // the result is in this browser, not at an address of its own
+                  openSnippet(it.snippet);
+                  onNavigate();
+                }}
+                onDelete={() => deleteSnippet(it.snippet)}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  ));
+}
+
 export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname() ?? "";
-  const { items, theme, toggleTheme, modKey, setPaletteOpen, toggleSidebar, clearAll, setMobileNavOpen } = useApp();
+  const { items, theme, toggleTheme, modKey, setPaletteOpen, toggleSidebar, setMobileNavOpen } = useApp();
+  const { projects, snippets, clearRecents } = useCleanup();
   const ws = useWorkspace();
-
-  const recents = useMemo(() => items.slice(0, RECENT_LIMIT), [items]);
-  const groups = useMemo(() => groupByDay(recents), [recents]);
-  const activeDocId = pathname.startsWith("/doc/") ? pathname.slice(5) : null;
 
   const nav = () => {
     onNavigate?.();
@@ -196,8 +296,8 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           )}
           <button
             type="button"
-            onClick={clearAll}
-            disabled={items.length === 0}
+            onClick={clearRecents}
+            disabled={!items.length && !projects.length && !snippets.length}
             className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-subtle transition-colors hover:bg-hover hover:text-danger disabled:pointer-events-none disabled:opacity-40"
             title="Delete all recents"
           >
@@ -207,27 +307,10 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Recent documents">
-        {groups.length === 0 ? (
-          <div className="px-3 py-8 text-center text-[12.5px] leading-relaxed text-subtle">
-            Nothing here yet.
-            <br />
-            Generated docs are saved in this browser.
-          </div>
-        ) : (
-          groups.map((g) => (
-            <div key={g.label} className="mb-2">
-              <div className="px-2 pb-1 pt-2 text-[11px] text-subtle">{g.label}</div>
-              <div className="stagger flex flex-col gap-px">
-                {g.items.map((it, i) => (
-                  <div key={it.id} style={{ "--i": Math.min(i, 8) } as CSSProperties}>
-                    <RecentItem item={it} active={it.id === activeDocId} onNavigate={nav} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))
-        )}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Recent">
+        <Suspense>
+          <RecentList onNavigate={nav} />
+        </Suspense>
       </div>
 
       {/* footer */}

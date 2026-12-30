@@ -59,7 +59,10 @@ interface AppCtx {
   saveDoc: (item: HistoryItem) => void;
   renameDoc: (id: string, title: string) => void;
   deleteDoc: (id: string) => void;
+  /** Asks first, then deletes the saved documents. */
   clearAll: () => void;
+  /** Deletes the saved documents without asking. */
+  clearDocs: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -228,10 +231,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       renameDoc,
       deleteDoc,
       clearAll,
+      clearDocs: clear,
     }),
     [
       isMac, theme, toggleTheme, paletteOpen, mobileNavOpen, sidebarCollapsed, toggleSidebar, toast, notify,
-      dismissToast, confirm, askConfirm, closeConfirm, pickFiles, items, ready, saveDoc, renameDoc, deleteDoc, clearAll,
+      dismissToast, confirm, askConfirm, closeConfirm, pickFiles, items, ready, saveDoc, renameDoc, deleteDoc, clearAll, clear,
     ],
   );
 

@@ -82,16 +82,30 @@ function PaletteHost() {
         hint: styleMeta(it.style).short,
         run: go(`/doc/${it.id}`),
       })),
+      ...cleanup.projects.map<Command>((p) => ({
+        id: `project-${p.id}`,
+        section: "Recent cleanups",
+        label: p.name,
+        hint: "Project",
+        run: go(`/cleanup?p=${p.id}`),
+      })),
+      ...cleanup.snippets.map<Command>((s) => ({
+        id: `cleanup-${s.id}`,
+        section: "Recent cleanups",
+        label: s.title,
+        hint: "Pasted code",
+        run: () => cleanup.openSnippet(s),
+      })),
       {
         id: "clear",
         section: "Library",
         label: "Clear all recents",
-        disabled: app.items.length === 0,
-        run: app.clearAll,
+        disabled: !app.items.length && !cleanup.projects.length && !cleanup.snippets.length,
+        run: cleanup.clearRecents,
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [streaming, app.modKey, app.theme, app.items, ws.output, ws.style, ws.model, ws.displayTitle, ws.code]);
+  }, [streaming, app.modKey, app.theme, app.items, cleanup.projects, cleanup.snippets, cleanup.clearRecents, ws.output, ws.style, ws.model, ws.displayTitle, ws.code]);
 
   return <CommandPalette onClose={() => app.setPaletteOpen(false)} commands={commands} />;
 }

@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { engine, EngineError, forgetProject, rememberProject, type Project } from "@/lib/cleanup";
+import { engine, EngineError, type Project } from "@/lib/cleanup";
 import { useApp } from "../app-context";
 import { useCleanup } from "../cleanup-context";
 import { useWorkspace } from "../workspace-context";
@@ -32,9 +31,8 @@ export interface TabProps {
 }
 
 export default function ProjectView({ id }: { id: string }) {
-  const router = useRouter();
-  const { notify, askConfirm } = useApp();
-  const { loadConfig } = useCleanup();
+  const { notify } = useApp();
+  const { loadConfig, rememberProject, forgetProject, deleteProject } = useCleanup();
   const ws = useWorkspace();
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState<EngineError | null>(null);
@@ -56,7 +54,7 @@ export default function ProjectView({ id }: { id: string }) {
       if ((e as EngineError).status === 404) forgetProject(id);
       setError(e as EngineError);
     }
-  }, [id]);
+  }, [id, forgetProject]);
 
   useEffect(() => {
     void load();
@@ -69,7 +67,7 @@ export default function ProjectView({ id }: { id: string }) {
   const name = project?.name;
   useEffect(() => {
     if (name) rememberProject(id, name);
-  }, [id, name]);
+  }, [id, name, rememberProject]);
 
   const running = [project?.ai_job, project?.test_job, project?.understand_job, project?.advice_job].some((job) => job?.status === "running");
   useEffect(() => {
@@ -123,24 +121,6 @@ export default function ProjectView({ id }: { id: string }) {
     }
   };
 
-  const remove = () =>
-    askConfirm({
-      title: "Delete this project?",
-      body: "The uploaded files, the report and your review decisions are removed from the server. Download the cleaned project first if you need it.",
-      confirmLabel: "Delete project",
-      danger: true,
-      onConfirm: async () => {
-        try {
-          await engine(`/sessions/${id}`, { method: "DELETE" });
-          forgetProject(id);
-          notify("Project deleted");
-          router.push("/cleanup");
-        } catch (e) {
-          notify((e as Error).message);
-        }
-      },
-    });
-
   const back = (
     <Link href="/cleanup" className="inline-flex flex-none items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-fg">
       <Icon.ArrowLeft className="h-3.5 w-3.5" />
@@ -191,7 +171,7 @@ export default function ProjectView({ id }: { id: string }) {
         }
         right={
           <>
-            <button type="button" className="icon-btn hover:!text-danger" title="Delete project" aria-label="Delete project" onClick={remove}>
+            <button type="button" className="icon-btn hover:!text-danger" title="Delete project" aria-label="Delete project" onClick={() => deleteProject(id)}>
               <Icon.Trash className="h-3.5 w-3.5" />
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => void documentProject()} title="Write documentation for this project, including accepted changes">

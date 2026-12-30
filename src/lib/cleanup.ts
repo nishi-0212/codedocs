@@ -352,42 +352,6 @@ export async function uploadProject(items: UploadItem[], onProgress: (fraction: 
   });
 }
 
-/* ---- projects opened in this browser, so they can be found again until they expire ---- */
-
-export interface RecentProject {
-  id: string;
-  name: string;
-  openedAt: number;
-}
-
-const RECENT_KEY = "cd-projects-v1";
-const RECENT_TTL = 24 * 3600_000;
-
-export function recentProjects(): RecentProject[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((p) => p?.id && Date.now() - p.openedAt < RECENT_TTL) : [];
-  } catch {
-    return [];
-  }
-}
-
-function storeRecent(list: RecentProject[]) {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 8)));
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-export function rememberProject(id: string, name: string) {
-  storeRecent([{ id, name, openedAt: Date.now() }, ...recentProjects().filter((p) => p.id !== id)]);
-}
-
-export function forgetProject(id: string) {
-  storeRecent(recentProjects().filter((p) => p.id !== id));
-}
-
 /** Splits a changed line pair into [same prefix, changed middle, same suffix]; null when too little is shared. */
 export function inlineDiff(a: string, b: string): [string[], string[]] | null {
   let p = 0;

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { inlineDiff } from "../src/lib/cleanup.ts";
+import { fitSnippets, type RecentSnippet } from "../src/lib/cleanup-recents.ts";
 import { clientId, engineUrl, signUploadTicket } from "../src/lib/engine.ts";
 import { rateLimit } from "../src/lib/ratelimit.ts";
 
@@ -41,4 +42,10 @@ test("inline diff isolates the edit and ignores unrelated lines", () => {
 test("rate limit blocks after the budget is used", () => {
   const results = Array.from({ length: 4 }, () => rateLimit("test-key", 3).ok);
   assert.deepEqual(results, [true, true, true, false]);
+});
+
+test("saved cleanups keep the newest ones that fit in browser storage", () => {
+  const make = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), title: "x".repeat(100) }) as RecentSnippet);
+  assert.equal(fitSnippets(make(50)).length, 20);
+  assert.deepEqual(fitSnippets(make(5), 300).map((s) => s.id), ["0", "1"]);
 });
